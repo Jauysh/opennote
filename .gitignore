@@ -4,6 +4,11 @@ dist-installers/
 src-tauri/target/
 src-tauri/gen/
 .DS_Store
+Thumbs.db
+Desktop.ini
 *.log
+*.swp
+.idea/
 .env
-.env.local
+.env.*
+!.env.example

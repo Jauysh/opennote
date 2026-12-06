@@ -87,11 +87,29 @@ Full RMM & AD guide: **[docs/MESHCENTRAL_DEPLOYMENT.md](./docs/MESHCENTRAL_DEPLO
 
 ---
 
-## Local Development
+## Local Development & Moving to a New Computer (Windows / macOS)
 
+### 1. Prerequisites
+- **Node.js `20+` or `22 LTS`** (`npm` included)
+- **Rust stable toolchain** via [rustup.rs](https://rustup.rs/) (on Windows, also install *Microsoft C++ Build Tools* & *WebView2 Runtime* — standard on Windows 10/11)
+
+### 2. Clone & Run
 ```bash
+git clone https://github.com/Jauysh/opennote.git
+cd opennote
 npm install
-npm test          # Run 26 Vitest unit tests
-npm run dev       # Launch web/canvas dev server (http://localhost:1420)
-npm run tauri dev # Launch native Tauri v2 desktop app
+npm test              # Run 31 Vitest unit tests
+npm run dev           # Launch browser canvas preview (http://localhost:1420)
+npm run tauri dev     # Launch native Tauri v2 dual-window desktop app
+npm run tauri build   # Build local release installer in src-tauri/target/release/bundle/
+```
+
+### 3. Automated Release Workflow (GitHub Actions CI/CD)
+Pushing a `vX.Y.Z` tag automatically builds Windows `x64` `.exe` + `.msi`, generates `OpenNote-x64-setup.exe.sha256`, publishes the GitHub Release, and updates the [GitHub Pages site](https://jauysh.github.io/opennote/):
+```bash
+npm run version:set -- 1.0.2
+npm test && npm run build
+git add -A && git commit -m "release: v1.0.2"
+git tag v1.0.2
+git push origin main --tags
 ```

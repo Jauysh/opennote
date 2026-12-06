@@ -46,11 +46,22 @@ if (Test-Path "$env:ProgramFiles\OpenNote\OpenNote.exe") {
 
 ---
 
-## 3. Optional: Register Organization Site License & Set Autostart via MeshCentral
+## 3. Optional: Fleet Policy (`policy.json`) & Autostart via MeshCentral
 
-To pre-populate your institutional license badge or make OpenNote launch on teacher login:
+To pre-configure institutional license name, default UI language (`ro`, `ru`, `en`, `tr`), and default board theme (`chalk-green`, `chalk-dark`, `notebook-white`, `paper-warm`, `white`) across all classroom panels:
 
 ```powershell
+$policyDir = "$env:ProgramData\OpenNote"
+New-Item -ItemType Directory -Force -Path $policyDir | Out-Null
+@'
+{
+  "organizationName": "Example School Network",
+  "defaultLang": "ro",
+  "defaultTheme": "chalk-green",
+  "disableAutoUpdate": false
+}
+'@ | Set-Content -Path "$policyDir\policy.json" -Encoding UTF8
+
 # Optional: Create All-Users Startup shortcut so OpenNote opens ready at boot
 $WshShell = New-Object -ComObject WScript.Shell
 $Shortcut = $WshShell.CreateShortcut("$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Startup\OpenNote.lnk")
