@@ -3,6 +3,7 @@ import { EphemeralClassroomSession } from './classroom/session';
 import {
   eraseElementsAtPoint,
   eraseElementsPartialAtPoint,
+  getElementBounds,
   hitTestElementsInRect,
   normalizeRect,
   translateElements,
@@ -13,10 +14,13 @@ import {
   screenToWorld,
 } from './engine/gestures';
 import {
+  THEME_COLORS,
   drawElement,
+  drawWetInkIncremental,
   getEffectiveCanvasDpr,
   isDarkTheme,
   renderBoardPage,
+  stampElementOnBoard,
 } from './engine/renderer';
 import {
   createPrimaryTemplateElement,
@@ -86,6 +90,13 @@ const PEN_SIZES = [3, 5, 9, 14];
 type PopoverKind = 'menu' | 'pen' | 'eraser' | 'shapes' | 'notebook' | 'tools' | 'pages' | null;
 type OverlayMode = 'board' | 'cursor' | 'pen' | 'eraser' | 'crop';
 
+interface DelegatedInkTrailPresenter {
+  updateInkTrailStartPoint(
+    event: PointerEvent,
+    style: { color: string; diameter: number },
+  ): void;
+}
+
 interface ActivePointerState {
   pointerId: number;
   clientX: number;
@@ -109,6 +120,7 @@ interface ActivePointerState {
     | 'curtain-drag';
   zoneIndex?: number;
   eraserRadius?: number;
+  wetCursor?: number;
   stroke?: StrokeElement;
   shape?: ShapeElement;
   snappedFromHold?: boolean;
@@ -187,9 +199,14 @@ class OpenNoteApp {
 
   private rootEl!: HTMLElement;
   private boardCanvas!: HTMLCanvasElement;
+  private wetCanvas!: HTMLCanvasElement;
   private liveCanvas!: HTMLCanvasElement;
   private boardCtx!: CanvasRenderingContext2D;
+  private wetCtx!: CanvasRenderingContext2D;
   private liveCtx!: CanvasRenderingContext2D;
+  private wetDirtyScreenRect: RectBounds | null = null;
+  private skipNextFullBoardRender = false;
+  private inkPresenter: DelegatedInkTrailPresenter | null = null;
   private uiLayer!: HTMLElement;
   private popoverEl: HTMLElement | null = null;
   private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -206,6 +223,7 @@ class OpenNoteApp {
     target.innerHTML = `
       <div class="board-root">
         <canvas class="board-canvas"></canvas>
+        <canvas class="wet-canvas"></canvas>
         <canvas class="live-canvas"></canvas>
         <div class="ui-shell"></div>
       </div>
@@ -213,15 +231,41 @@ class OpenNoteApp {
 
     this.rootEl = target.querySelector('.board-root')!;
     this.boardCanvas = target.querySelector('.board-canvas')!;
+    this.wetCanvas = target.querySelector('.wet-canvas')!;
     this.liveCanvas = target.querySelector('.live-canvas')!;
     this.uiLayer = target.querySelector('.ui-shell')!;
 
     this.boardCtx = this.boardCanvas.getContext('2d')!;
+    this.wetCtx =
+      (this.wetCanvas.getContext('2d', {
+        alpha: true,
+        desynchronized: true,
+      }) as CanvasRenderingContext2D | null) || this.wetCanvas.getContext('2d')!;
     this.liveCtx =
       (this.liveCanvas.getContext('2d', {
         alpha: true,
         desynchronized: true,
       }) as CanvasRenderingContext2D | null) || this.liveCanvas.getContext('2d')!;
+
+    const navInk = (
+      navigator as Navigator & {
+        ink?: {
+          requestPresenter?: (p?: {
+            presentationArea?: Element | null;
+          }) => Promise<DelegatedInkTrailPresenter>;
+        };
+      }
+    ).ink;
+    if (navInk?.requestPresenter) {
+      navInk
+        .requestPresenter({ presentationArea: this.boardCanvas })
+        .then((p) => {
+          this.inkPresenter = p;
+        })
+        .catch(() => {
+          this.inkPresenter = null;
+        });
+    }
 
     this.resizeCanvases();
     window.addEventListener('resize', () => this.resizeCanvases());
@@ -232,8 +276,12 @@ class OpenNoteApp {
     this.bindCanvasPointers();
 
     this.store.subscribe(() => {
-      this.scheduleBoardRender();
-      this.scheduleLiveRender();
+      if (this.skipNextFullBoardRender) {
+        this.skipNextFullBoardRender = false;
+      } else {
+        this.scheduleBoardRender();
+        this.scheduleLiveRender();
+      }
       this.syncDockQuickState();
       this.scheduleAutosave();
     });
@@ -450,12 +498,105 @@ class OpenNoteApp {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const dpr = getEffectiveCanvasDpr(w);
-    for (const c of [this.boardCanvas, this.liveCanvas]) {
+    for (const c of [this.boardCanvas, this.wetCanvas, this.liveCanvas]) {
       c.width = Math.round(w * dpr);
       c.height = Math.round(h * dpr);
     }
+    this.wetDirtyScreenRect = null;
+    this.rebuildWetCanvasFromActiveStrokes();
     this.renderBoard();
     this.renderLiveLayer();
+  }
+
+  private syncRootWindowOpacity(): void {
+    const bg =
+      this.overlayMode === 'board'
+        ? THEME_COLORS[this.store.activePage.background] || '#1B3B2B'
+        : 'transparent';
+    this.rootEl.style.background = bg;
+    document.documentElement.style.background = bg;
+    document.body.style.background = bg;
+  }
+
+  private expandWetDirtyRect(sx: number, sy: number, radiusScreen: number): void {
+    const pad = Math.max(8, radiusScreen + 8);
+    const minX = sx - pad;
+    const minY = sy - pad;
+    const maxX = sx + pad;
+    const maxY = sy + pad;
+    if (!this.wetDirtyScreenRect) {
+      this.wetDirtyScreenRect = {
+        x: minX,
+        y: minY,
+        width: maxX - minX,
+        height: maxY - minY,
+      };
+    } else {
+      const r = this.wetDirtyScreenRect;
+      const nx = Math.min(r.x, minX);
+      const ny = Math.min(r.y, minY);
+      const mx = Math.max(r.x + r.width, maxX);
+      const my = Math.max(r.y + r.height, maxY);
+      this.wetDirtyScreenRect = {
+        x: nx,
+        y: ny,
+        width: mx - nx,
+        height: my - ny,
+      };
+    }
+  }
+
+  private useHighlighterLayerOpacity(): boolean {
+    let hasInk = false;
+    for (const p of this.pointers.values()) {
+      if (p.mode === 'ink' && p.stroke) {
+        hasInk = true;
+        if (p.stroke.tool !== 'highlighter') return false;
+      }
+    }
+    return hasInk;
+  }
+
+  private rebuildWetCanvasFromActiveStrokes(): void {
+    const w = window.innerWidth;
+    const dpr = getEffectiveCanvasDpr(w);
+
+    this.wetCtx.setTransform(1, 0, 0, 1, 0, 0);
+    if (this.wetDirtyScreenRect) {
+      const r = this.wetDirtyScreenRect;
+      const rx = Math.max(0, Math.floor(r.x * dpr) - 2);
+      const ry = Math.max(0, Math.floor(r.y * dpr) - 2);
+      const rw = Math.min(this.wetCanvas.width - rx, Math.ceil(r.width * dpr) + 4);
+      const rh = Math.min(this.wetCanvas.height - ry, Math.ceil(r.height * dpr) + 4);
+      if (rw > 0 && rh > 0) {
+        this.wetCtx.clearRect(rx, ry, rw, rh);
+      }
+      this.wetDirtyScreenRect = null;
+    }
+
+    const useLayerOp = this.useHighlighterLayerOpacity();
+    this.wetCanvas.style.opacity = useLayerOp ? '0.36' : '1';
+
+    for (const p of this.pointers.values()) {
+      if (p.mode === 'ink' && p.stroke && p.stroke.points.length > 0) {
+        p.wetCursor = drawWetInkIncremental(
+          this.wetCtx,
+          dpr,
+          this.viewport,
+          p.stroke,
+          0,
+          useLayerOp,
+        );
+        const wb = getElementBounds(p.stroke);
+        const sx1 = wb.x * this.viewport.scale + this.viewport.panX;
+        const sy1 = wb.y * this.viewport.scale + this.viewport.panY;
+        const sx2 = (wb.x + wb.width) * this.viewport.scale + this.viewport.panX;
+        const sy2 = (wb.y + wb.height) * this.viewport.scale + this.viewport.panY;
+        const pad = p.stroke.size * this.viewport.scale + 8;
+        this.expandWetDirtyRect(sx1, sy1, pad);
+        this.expandWetDirtyRect(sx2, sy2, pad);
+      }
+    }
   }
 
   private handleKeyDown(e: KeyboardEvent): void {
@@ -674,9 +815,113 @@ class OpenNoteApp {
     return { x: sx, y: sy };
   }
 
+  private extendWetInkStroke(e: PointerEvent, state: ActivePointerState): void {
+    if (!state.stroke) return;
+    const wView = window.innerWidth;
+    const hView = window.innerHeight;
+    const mapScreen = (sx: number, sy: number) => {
+      if (state.zoneIndex !== undefined) {
+        return clampPointToSplitZone(
+          sx,
+          sy,
+          wView,
+          hView,
+          state.zoneIndex,
+          this.splitCount,
+        );
+      }
+      return this.applyMagneticSnapScreen(sx, sy);
+    };
+
+    const coalesced = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    const minStep = 1.15 / this.viewport.scale;
+    const stroke = state.stroke;
+    const pts = stroke.points;
+    let added = false;
+
+    for (const ce of coalesced) {
+      const mapped = mapScreen(ce.clientX, ce.clientY);
+      const w = screenToWorld(mapped.x, mapped.y, this.viewport);
+      const last = pts[pts.length - 1];
+      if (!last || Math.hypot(w.x - last.x, w.y - last.y) >= minStep) {
+        pts.push({ x: w.x, y: w.y, pressure: ce.pressure || 0.5 });
+        this.expandWetDirtyRect(mapped.x, mapped.y, stroke.size * this.viewport.scale);
+        added = true;
+      }
+    }
+
+    if (added) {
+      const dpr = getEffectiveCanvasDpr(wView);
+      const useLayerOp = this.useHighlighterLayerOpacity();
+      state.wetCursor = drawWetInkIncremental(
+        this.wetCtx,
+        dpr,
+        this.viewport,
+        stroke,
+        state.wetCursor ?? 0,
+        useLayerOp,
+      );
+    }
+
+    if (this.inkPresenter && e.isTrusted && stroke.tool === 'pen') {
+      try {
+        this.inkPresenter.updateInkTrailStartPoint(e, {
+          color: stroke.color,
+          diameter: Math.max(2, stroke.size * this.viewport.scale),
+        });
+      } catch {
+        // Ignore unsupported event
+      }
+    }
+
+    // Smart Hold-to-Shape: holding pen steady for 420ms snaps freehand lines/circles/rects/triangles!
+    if (stroke.tool === 'pen') {
+      const drifted =
+        state.holdAnchorX === undefined ||
+        state.holdAnchorY === undefined ||
+        Math.hypot(e.clientX - state.holdAnchorX, e.clientY - state.holdAnchorY) > 7;
+      if (drifted) {
+        state.holdAnchorX = e.clientX;
+        state.holdAnchorY = e.clientY;
+        if (state.holdSnapTimer) clearTimeout(state.holdSnapTimer);
+        state.holdSnapTimer = setTimeout(() => {
+          if (state.mode === 'ink' && state.stroke && state.stroke.tool === 'pen') {
+            const snapped = recognizeHeldShape(
+              state.stroke.points,
+              state.stroke.color,
+              state.stroke.size,
+              state.zoneIndex,
+            );
+            if (snapped) {
+              state.stroke = undefined;
+              state.shape = snapped;
+              state.snappedFromHold = true;
+              state.mode = 'shape';
+              this.rebuildWetCanvasFromActiveStrokes();
+              this.scheduleLiveRender();
+            }
+          }
+        }, 420);
+      }
+    }
+  }
+
   private bindCanvasPointers(): void {
     const c = this.boardCanvas;
     c.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    const hasRawPointerUpdate = 'onpointerrawupdate' in window;
+    if (hasRawPointerUpdate) {
+      c.addEventListener('pointerrawupdate', ((ev: Event) => {
+        const e = ev as PointerEvent;
+        const state = this.pointers.get(e.pointerId);
+        if (!state || state.mode !== 'ink' || !state.stroke) return;
+        this.lastInteractionAt = Date.now();
+        state.clientX = e.clientX;
+        state.clientY = e.clientY;
+        this.extendWetInkStroke(e, state);
+      }) as EventListener);
+    }
 
     c.addEventListener('pointerdown', (e) => {
       this.lastInteractionAt = Date.now();
@@ -783,9 +1028,11 @@ class OpenNoteApp {
       ) {
         const first = [...this.pointers.values()][0];
         if (first.mode === 'ink' || first.mode === 'shape') {
+          if (first.holdSnapTimer) clearTimeout(first.holdSnapTimer);
           first.stroke = undefined;
           first.shape = undefined;
           first.mode = 'touch-pan';
+          this.rebuildWetCanvasFromActiveStrokes();
           this.pointers.set(e.pointerId, {
             pointerId: e.pointerId,
             clientX: e.clientX,
@@ -928,19 +1175,53 @@ class OpenNoteApp {
         zoneIndex: zoneIdx,
         points: [{ x: world.x, y: world.y, pressure: e.pressure || 0.5 }],
       };
-      this.pointers.set(e.pointerId, {
+      const state: ActivePointerState = {
         pointerId: e.pointerId,
         clientX: clampedScreen.x,
         clientY: clampedScreen.y,
         mode: 'ink',
         zoneIndex: zoneIdx,
+        wetCursor: 0,
         stroke,
         startWorldX: world.x,
         startWorldY: world.y,
         lastWorldX: world.x,
         lastWorldY: world.y,
-      });
-      this.renderLiveLayer();
+      };
+      this.pointers.set(e.pointerId, state);
+
+      const prevLayerOp = this.wetCanvas.style.opacity === '0.36';
+      const useLayerOp = this.useHighlighterLayerOpacity();
+      if (prevLayerOp !== useLayerOp && this.wetDirtyScreenRect) {
+        this.rebuildWetCanvasFromActiveStrokes();
+      } else {
+        this.wetCanvas.style.opacity = useLayerOp ? '0.36' : '1';
+        const dpr = getEffectiveCanvasDpr(window.innerWidth);
+        state.wetCursor = drawWetInkIncremental(
+          this.wetCtx,
+          dpr,
+          this.viewport,
+          stroke,
+          0,
+          useLayerOp,
+        );
+        this.expandWetDirtyRect(
+          clampedScreen.x,
+          clampedScreen.y,
+          stroke.size * this.viewport.scale,
+        );
+      }
+
+      if (this.inkPresenter && e.isTrusted && stroke.tool === 'pen') {
+        try {
+          this.inkPresenter.updateInkTrailStartPoint(e, {
+            color: stroke.color,
+            diameter: Math.max(2, stroke.size * this.viewport.scale),
+          });
+        } catch {
+          // Ignore unsupported event
+        }
+      }
     });
 
     c.addEventListener('pointermove', (e) => {
@@ -1037,7 +1318,7 @@ class OpenNoteApp {
         state.mode === 'ink' &&
         e.pointerType === 'touch' &&
         state.stroke &&
-        state.stroke.points.length < 5
+        state.stroke.points.length < 10
       ) {
         const g = classifyPointerGesture({
           pointerId: e.pointerId,
@@ -1049,9 +1330,11 @@ class OpenNoteApp {
           pressure: e.pressure,
         });
         if (g.kind === 'palm-erase') {
+          if (state.holdSnapTimer) clearTimeout(state.holdSnapTimer);
           state.stroke = undefined;
           state.mode = 'palm-erase';
           state.eraserRadius = g.eraserRadius;
+          this.rebuildWetCanvasFromActiveStrokes();
           if (this.overlayMode === 'board') this.store.beginTransaction();
         }
       }
@@ -1094,49 +1377,8 @@ class OpenNoteApp {
       const world = screenToWorld(ptScreen.x, ptScreen.y, this.viewport);
 
       if (state.mode === 'ink' && state.stroke) {
-        const coalesced = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-        const minStep = 1.4 / this.viewport.scale;
-        for (const ce of coalesced) {
-          const mapped = mapScreen(ce.clientX, ce.clientY);
-          const w = screenToWorld(mapped.x, mapped.y, this.viewport);
-          const pts = state.stroke.points;
-          const last = pts[pts.length - 1];
-          if (!last || Math.hypot(w.x - last.x, w.y - last.y) >= minStep) {
-            pts.push({ x: w.x, y: w.y, pressure: ce.pressure || 0.5 });
-          }
-        }
-
-        // Smart Hold-to-Shape: holding pen steady for 420ms snaps freehand lines/circles/rects/triangles!
-        if (state.stroke.tool === 'pen') {
-          const drifted =
-            state.holdAnchorX === undefined ||
-            state.holdAnchorY === undefined ||
-            Math.hypot(e.clientX - state.holdAnchorX, e.clientY - state.holdAnchorY) > 7;
-          if (drifted) {
-            state.holdAnchorX = e.clientX;
-            state.holdAnchorY = e.clientY;
-            if (state.holdSnapTimer) clearTimeout(state.holdSnapTimer);
-            state.holdSnapTimer = setTimeout(() => {
-              if (state.mode === 'ink' && state.stroke && state.stroke.tool === 'pen') {
-                const snapped = recognizeHeldShape(
-                  state.stroke.points,
-                  state.stroke.color,
-                  state.stroke.size,
-                  state.zoneIndex,
-                );
-                if (snapped) {
-                  state.stroke = undefined;
-                  state.shape = snapped;
-                  state.snappedFromHold = true;
-                  state.mode = 'shape';
-                  this.scheduleLiveRender();
-                }
-              }
-            }, 420);
-          }
-        }
-
-        this.scheduleLiveRender();
+        if (hasRawPointerUpdate && e.isTrusted) return;
+        this.extendWetInkStroke(e, state);
         return;
       }
 
@@ -1195,22 +1437,49 @@ class OpenNoteApp {
         return;
       }
 
+      let needLiveRender = true;
+
       if ((state.mode === 'ink' || state.mode === 'compass-draw') && state.stroke && state.stroke.points.length > 0) {
         if (this.overlayMode === 'board') {
-          this.store.addElement(state.stroke);
+          stampElementOnBoard(this.boardCtx, window.innerWidth, state.stroke, this.viewport);
+          this.skipNextFullBoardRender = true;
+          try {
+            this.store.addElement(state.stroke);
+          } finally {
+            this.skipNextFullBoardRender = false;
+          }
         } else {
           this.overlayElements = [...this.overlayElements, state.stroke];
-          this.scheduleBoardRender();
+          stampElementOnBoard(this.boardCtx, window.innerWidth, state.stroke, {
+            panX: 0,
+            panY: 0,
+            scale: 1,
+          });
+        }
+        this.rebuildWetCanvasFromActiveStrokes();
+        if (state.mode === 'ink') {
+          needLiveRender = false;
         }
       } else if (state.mode === 'shape' && state.shape) {
         if (Math.hypot(state.shape.x2 - state.shape.x1, state.shape.y2 - state.shape.y1) > 4) {
           if (this.overlayMode === 'board') {
-            this.store.addElement(state.shape);
+            stampElementOnBoard(this.boardCtx, window.innerWidth, state.shape, this.viewport);
+            this.skipNextFullBoardRender = true;
+            try {
+              this.store.addElement(state.shape);
+            } finally {
+              this.skipNextFullBoardRender = false;
+            }
           } else {
             this.overlayElements = [...this.overlayElements, state.shape];
-            this.scheduleBoardRender();
+            stampElementOnBoard(this.boardCtx, window.innerWidth, state.shape, {
+              panX: 0,
+              panY: 0,
+              scale: 1,
+            });
           }
         }
+        this.rebuildWetCanvasFromActiveStrokes();
       } else if (state.mode === 'palm-erase' || state.mode === 'eraser' || state.mode === 'lasso-move') {
         this.activeEraserIndicator = null;
         if (this.overlayMode === 'board') {
@@ -1221,12 +1490,16 @@ class OpenNoteApp {
         this.selectedIds = new Set(hits);
         this.lassoRect = null;
         this.renderBoard();
+      } else if (this.wetDirtyScreenRect) {
+        this.rebuildWetCanvasFromActiveStrokes();
       }
 
       if (this.pointers.size < 2) {
         this.twoFingerPrev = null;
       }
-      this.renderLiveLayer();
+      if (needLiveRender) {
+        this.renderLiveLayer();
+      }
     };
 
     c.addEventListener('pointerup', finishPointer);
@@ -1516,6 +1789,7 @@ class OpenNoteApp {
   }
 
   private renderBoard(): void {
+    this.syncRootWindowOpacity();
     if (this.overlayMode !== 'board') {
       renderBoardPage(
         this.boardCtx,
@@ -1585,7 +1859,7 @@ class OpenNoteApp {
     ctx.scale(this.viewport.scale, this.viewport.scale);
 
     for (const p of this.pointers.values()) {
-      if (p.stroke) drawElement(ctx, p.stroke, undefined, false);
+      if (p.mode === 'compass-draw' && p.stroke) drawElement(ctx, p.stroke, undefined, false);
       if (p.shape) drawElement(ctx, p.shape, undefined, false);
     }
 

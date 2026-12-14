@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   classifyPointerGesture,
   computeTwoFingerTransform,
@@ -7,9 +7,15 @@ import {
 import {
   eraseElementsAtPoint,
   eraseElementsPartialAtPoint,
+  getElementBounds,
   hitTestElementsInRect,
   translateElements,
 } from '../src/engine/geometry';
+import {
+  buildSmoothStrokeSvgPath,
+  drawWetInkIncremental,
+  getEffectiveCanvasDpr,
+} from '../src/engine/renderer';
 import { BoardStore } from '../src/engine/store';
 import type { ImageElement, ShapeElement, StrokeElement } from '../src/engine/types';
 
@@ -262,5 +268,101 @@ describe('BoardStore Undo/Redo, Multi-Page, and Clear (keeping locked PDF)', () 
     expect(store.activePage.elements).toHaveLength(0);
     expect(store.canUndo).toBe(false);
     expect(store.canRedo).toBe(false);
+  });
+});
+
+describe('v1.0.2 4K Smartboard DPR Cap, O(1) Bounds Cache & Wet/Dry Quadratic Ink', () => {
+  it('caps physical canvas width to <= 2160 on 4K boards while preserving crisp native Full HD', () => {
+    // A101-SMART / A302-SMART: 3840x2160 @ 150% DPI (2560 CSS width, 1.5x raw DPR)
+    const a101Dpr = getEffectiveCanvasDpr(2560, 1.5);
+    expect(Math.round(2560 * a101Dpr)).toBeLessThanOrEqual(2160);
+
+    // A201-SMART: 3840x2160 @ 300% DPI (1280 CSS width, 3.0x raw DPR)
+    const a201Dpr = getEffectiveCanvasDpr(1280, 3.0);
+    expect(Math.round(1280 * a201Dpr)).toBeLessThanOrEqual(2160);
+
+    // B301-SMART: 4096x2160 @ 300% DPI (1365 CSS width, 3.0x raw DPR)
+    const b301Dpr = getEffectiveCanvasDpr(1365, 3.0);
+    expect(Math.round(1365 * b301Dpr)).toBeLessThanOrEqual(2160);
+
+    // Full HD 1920x1080 @ 100% and @ 150% render at exact native 1920px width
+    expect(Math.round(1920 * getEffectiveCanvasDpr(1920, 1.0))).toBe(1920);
+    expect(Math.round(1280 * getEffectiveCanvasDpr(1280, 1.5))).toBe(1920);
+  });
+
+  it('caches stroke bounds via WeakMap and invalidates cleanly when points grow', () => {
+    const stroke: StrokeElement = {
+      id: 'cache-s1',
+      type: 'stroke',
+      tool: 'pen',
+      color: '#FFFFFF',
+      size: 4,
+      opacity: 1,
+      points: [
+        { x: 10, y: 20, pressure: 0.5 },
+        { x: 50, y: 60, pressure: 0.5 },
+      ],
+    };
+
+    const first = getElementBounds(stroke);
+    const second = getElementBounds(stroke);
+    expect(second).toBe(first);
+    expect(first).toEqual({ x: 8, y: 18, width: 44, height: 44 });
+
+    stroke.points.push({ x: 110, y: 120, pressure: 0.5 });
+    const updated = getElementBounds(stroke);
+    expect(updated).not.toBe(first);
+    expect(updated).toEqual({ x: 8, y: 18, width: 104, height: 104 });
+  });
+
+  it('advances Wet Ink cursor incrementally (0 -> 1 -> 2 -> 4) without clearing the canvas', () => {
+    const clearRectSpy = vi.fn();
+    const quadSpy = vi.fn();
+    const mockCtx = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      setTransform: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      quadraticCurveTo: quadSpy,
+      stroke: vi.fn(),
+      clearRect: clearRectSpy,
+      strokeStyle: '',
+      lineWidth: 0,
+      lineCap: 'round',
+      lineJoin: 'round',
+      globalAlpha: 1,
+    } as unknown as CanvasRenderingContext2D;
+
+    const stroke: StrokeElement = {
+      id: 'wet-1',
+      type: 'stroke',
+      tool: 'pen',
+      color: '#FACC15',
+      size: 4,
+      opacity: 1,
+      points: [{ x: 10, y: 10, pressure: 0.5 }],
+    };
+
+    const vp = { panX: 0, panY: 0, scale: 1 };
+    let cursor = drawWetInkIncremental(mockCtx, 1, vp, stroke, 0);
+    expect(cursor).toBe(1);
+
+    stroke.points.push({ x: 20, y: 14, pressure: 0.5 });
+    cursor = drawWetInkIncremental(mockCtx, 1, vp, stroke, cursor);
+    expect(cursor).toBe(2);
+
+    stroke.points.push({ x: 30, y: 20, pressure: 0.5 });
+    stroke.points.push({ x: 44, y: 32, pressure: 0.5 });
+    cursor = drawWetInkIncremental(mockCtx, 1, vp, stroke, cursor);
+    expect(cursor).toBe(4);
+    expect(quadSpy).toHaveBeenCalledTimes(2);
+    expect(clearRectSpy).not.toHaveBeenCalled();
+
+    const svg = buildSmoothStrokeSvgPath(stroke);
+    expect(svg.startsWith('M 10.00 10.00 L ')).toBe(true);
+    expect(svg).toContain(' Q ');
+    expect(svg).toContain(' L 44.00 32.00');
   });
 });

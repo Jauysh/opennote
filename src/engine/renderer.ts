@@ -1,4 +1,3 @@
-import getStroke from 'perfect-freehand';
 import { getElementBounds } from './geometry';
 import { computeNotebookPrimitives } from './notebooks';
 import type {
@@ -25,13 +24,18 @@ export function isDarkTheme(theme: BackgroundTheme): boolean {
   return theme === 'chalk-green' || theme === 'chalk-dark';
 }
 
-export function getEffectiveCanvasDpr(cssWidth: number): number {
-  const raw = (typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1;
-  return cssWidth * raw > 2560 ? Math.min(raw, 1.5) : Math.min(raw, 2);
+export const MAX_PHYSICAL_CANVAS_WIDTH = 2160;
+
+export function getEffectiveCanvasDpr(cssWidth: number, overrideRawDpr?: number): number {
+  const raw =
+    overrideRawDpr ?? ((typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1);
+  const safeWidth = Math.max(320, cssWidth || 1920);
+  const maxByPixels = MAX_PHYSICAL_CANVAS_WIDTH / safeWidth;
+  return Math.max(0.5, Math.min(raw, 2, maxByPixels));
 }
 
 const MAX_LRU_IMAGES = 8;
-const strokePathCache = new WeakMap<StrokeElement, Path2D>();
+const strokePathCache = new WeakMap<StrokeElement, { count: number; path: Path2D }>();
 const imageCache = new Map<string, HTMLImageElement>();
 
 function getLruCachedImage(
@@ -72,42 +76,66 @@ interface OffscreenBgCache {
 }
 let bgPatternCache: OffscreenBgCache | null = null;
 
-export function buildSmoothStrokeSvgPath(stroke: StrokeElement): string {
-  if (stroke.points.length === 0) return '';
-  const isHighlighter = stroke.tool === 'highlighter';
-  const outline = getStroke(
-    stroke.points.map((p) => [p.x, p.y, p.pressure || 0.5]),
-    {
-      size: stroke.size,
-      thinning: isHighlighter ? 0.05 : 0.42,
-      smoothing: 0.58,
-      streamline: 0.46,
-      simulatePressure: true,
-    },
-  );
-  if (outline.length === 0) return '';
-
-  const parts: string[] = [`M ${outline[0][0].toFixed(2)} ${outline[0][1].toFixed(2)} Q`];
-  for (let i = 0; i < outline.length; i++) {
-    const [x0, y0] = outline[i];
-    const [x1, y1] = outline[(i + 1) % outline.length];
-    const mx = ((x0 + x1) * 0.5).toFixed(2);
-    const my = ((y0 + y1) * 0.5).toFixed(2);
-    parts.push(`${x0.toFixed(2)} ${y0.toFixed(2)} ${mx} ${my}`);
+export function buildStrokePath2D(stroke: StrokeElement): Path2D | null {
+  if (typeof Path2D === 'undefined') return null;
+  const pts = stroke.points;
+  const n = pts.length;
+  if (n === 0) return null;
+  const path = new Path2D();
+  path.moveTo(pts[0].x, pts[0].y);
+  if (n === 1) {
+    path.lineTo(pts[0].x + 0.01, pts[0].y);
+    return path;
   }
-  parts.push('Z');
+  if (n === 2) {
+    path.lineTo(pts[1].x, pts[1].y);
+    return path;
+  }
+  path.lineTo((pts[0].x + pts[1].x) * 0.5, (pts[0].y + pts[1].y) * 0.5);
+  for (let i = 1; i < n - 1; i++) {
+    const curr = pts[i];
+    const next = pts[i + 1];
+    path.quadraticCurveTo(curr.x, curr.y, (curr.x + next.x) * 0.5, (curr.y + next.y) * 0.5);
+  }
+  path.lineTo(pts[n - 1].x, pts[n - 1].y);
+  return path;
+}
+
+export function buildSmoothStrokeSvgPath(stroke: StrokeElement): string {
+  const pts = stroke.points;
+  const n = pts.length;
+  if (n === 0) return '';
+  if (n === 1) {
+    return `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)} L ${(pts[0].x + 0.01).toFixed(2)} ${pts[0].y.toFixed(2)}`;
+  }
+  if (n === 2) {
+    return `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)} L ${pts[1].x.toFixed(2)} ${pts[1].y.toFixed(2)}`;
+  }
+  const parts: string[] = [
+    `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`,
+    `L ${((pts[0].x + pts[1].x) * 0.5).toFixed(2)} ${((pts[0].y + pts[1].y) * 0.5).toFixed(2)}`,
+    'Q',
+  ];
+  for (let i = 1; i < n - 1; i++) {
+    const curr = pts[i];
+    const next = pts[i + 1];
+    parts.push(
+      `${curr.x.toFixed(2)} ${curr.y.toFixed(2)} ${((curr.x + next.x) * 0.5).toFixed(2)} ${((curr.y + next.y) * 0.5).toFixed(2)}`,
+    );
+  }
+  parts.push(`L ${pts[n - 1].x.toFixed(2)} ${pts[n - 1].y.toFixed(2)}`);
   return parts.join(' ');
 }
 
 function getCachedStrokePath(stroke: StrokeElement): Path2D | null {
-  let cached = strokePathCache.get(stroke);
-  if (!cached) {
-    const d = buildSmoothStrokeSvgPath(stroke);
-    if (!d) return null;
-    cached = new Path2D(d);
-    strokePathCache.set(stroke, cached);
+  const cached = strokePathCache.get(stroke);
+  if (cached && cached.count === stroke.points.length) {
+    return cached.path;
   }
-  return cached;
+  const path = buildStrokePath2D(stroke);
+  if (!path) return null;
+  strokePathCache.set(stroke, { count: stroke.points.length, path });
+  return path;
 }
 
 function paintNotebookPatternDirect(
@@ -364,59 +392,62 @@ function drawShape(ctx: CanvasRenderingContext2D, el: ShapeElement): void {
   ctx.restore();
 }
 
-function drawLiveStrokeFast(ctx: CanvasRenderingContext2D, stroke: StrokeElement): void {
+export function drawWetInkIncremental(
+  ctx: CanvasRenderingContext2D,
+  dpr: number,
+  vp: ViewportTransform,
+  stroke: StrokeElement,
+  fromCursor: number,
+  useLayerOpacity = false,
+): number {
   const pts = stroke.points;
-  if (pts.length === 0) return;
+  const n = pts.length;
+  if (n === 0 || (fromCursor >= n && fromCursor > 0)) return fromCursor;
 
-  const isHighlighter = stroke.tool === 'highlighter';
-  const TAIL_LIMIT = 200;
-
-  // For ultra-long continuous strokes, draw the older prefix via fast native stroke()
-  // and run perfect-freehand only on the active tail so frame time stays < 0.4ms!
-  let sliceStart = 0;
-  if (pts.length > TAIL_LIMIT + 20) {
-    sliceStart = pts.length - TAIL_LIMIT;
-    ctx.save();
-    ctx.strokeStyle = stroke.color;
-    ctx.lineWidth = isHighlighter ? stroke.size : stroke.size * 0.88;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i <= sliceStart + 6; i++) {
-      const a = pts[i - 1];
-      const b = pts[i];
-      ctx.quadraticCurveTo(a.x, a.y, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  const tail = sliceStart > 0 ? pts.slice(sliceStart) : pts;
-  const input: [number, number, number][] = new Array(tail.length);
-  for (let i = 0; i < tail.length; i++) {
-    const p = tail[i];
-    input[i] = [p.x, p.y, p.pressure || 0.5];
-  }
-
-  const outline = getStroke(input, {
-    size: stroke.size,
-    thinning: isHighlighter ? 0.05 : 0.42,
-    smoothing: 0.58,
-    streamline: 0.46,
-    simulatePressure: true,
-  });
-  if (outline.length === 0) return;
-
+  ctx.save();
+  ctx.setTransform(dpr * vp.scale, 0, 0, dpr * vp.scale, dpr * vp.panX, dpr * vp.panY);
+  ctx.strokeStyle = stroke.color;
+  ctx.lineWidth = stroke.size;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.globalAlpha = useLayerOpacity ? 1 : stroke.opacity;
   ctx.beginPath();
-  ctx.moveTo(outline[0][0], outline[0][1]);
-  for (let i = 0; i < outline.length; i++) {
-    const [x0, y0] = outline[i];
-    const [x1, y1] = outline[(i + 1) % outline.length];
-    ctx.quadraticCurveTo(x0, y0, (x0 + x1) * 0.5, (y0 + y1) * 0.5);
+
+  let cursor = fromCursor;
+  if (cursor === 0) {
+    ctx.moveTo(pts[0].x, pts[0].y);
+    ctx.lineTo(pts[0].x + 0.01, pts[0].y);
+    cursor = 1;
   }
-  ctx.closePath();
-  ctx.fill();
+  if (cursor === 1 && n >= 2) {
+    ctx.moveTo(pts[0].x, pts[0].y);
+    ctx.lineTo((pts[0].x + pts[1].x) * 0.5, (pts[0].y + pts[1].y) * 0.5);
+    cursor = 2;
+  }
+  while (cursor < n) {
+    const p0 = pts[cursor - 2];
+    const p1 = pts[cursor - 1];
+    const p2 = pts[cursor];
+    ctx.moveTo((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5);
+    ctx.quadraticCurveTo(p1.x, p1.y, (p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5);
+    cursor += 1;
+  }
+  ctx.stroke();
+  ctx.restore();
+  return cursor;
+}
+
+export function stampElementOnBoard(
+  ctx: CanvasRenderingContext2D,
+  cssWidth: number,
+  el: BoardElement,
+  vp: ViewportTransform,
+): void {
+  const dpr = getEffectiveCanvasDpr(cssWidth);
+  ctx.save();
+  ctx.setTransform(dpr * vp.scale, 0, 0, dpr * vp.scale, dpr * vp.panX, dpr * vp.panY);
+  drawElement(ctx, el, undefined, true);
+  ctx.restore();
 }
 
 export function drawElement(
@@ -426,14 +457,34 @@ export function drawElement(
   useCache = true,
 ): void {
   if (el.type === 'stroke') {
+    if (el.points.length === 0) return;
     ctx.save();
-    ctx.fillStyle = el.color;
+    ctx.strokeStyle = el.color;
+    ctx.lineWidth = el.size;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.globalAlpha = el.opacity;
-    if (useCache) {
+    if (useCache && typeof Path2D !== 'undefined') {
       const path = getCachedStrokePath(el);
-      if (path) ctx.fill(path);
+      if (path) ctx.stroke(path);
     } else {
-      drawLiveStrokeFast(ctx, el);
+      const pts = el.points;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      if (pts.length === 1) {
+        ctx.lineTo(pts[0].x + 0.01, pts[0].y);
+      } else if (pts.length === 2) {
+        ctx.lineTo(pts[1].x, pts[1].y);
+      } else {
+        ctx.lineTo((pts[0].x + pts[1].x) * 0.5, (pts[0].y + pts[1].y) * 0.5);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const c = pts[i];
+          const nx = pts[i + 1];
+          ctx.quadraticCurveTo(c.x, c.y, (c.x + nx.x) * 0.5, (c.y + nx.y) * 0.5);
+        }
+        ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+      }
+      ctx.stroke();
     }
     ctx.restore();
     return;

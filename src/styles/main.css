@@ -48,6 +48,7 @@ body,
 }
 
 .board-canvas,
+.wet-canvas,
 .live-canvas {
   position: absolute;
   inset: 0;
@@ -57,6 +58,7 @@ body,
   touch-action: none;
 }
 
+.wet-canvas,
 .live-canvas {
   pointer-events: none;
 }
@@ -68,6 +70,7 @@ body,
   right: 14px;
   bottom: 14px;
   max-width: calc(100vw - 28px);
+  contain: layout style;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;

@@ -1,6 +1,6 @@
 {
   "name": "opennote",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "OpenNote — Ultra-lightweight interactive smartboard suite for classroom panels (Tauri v2 + Canvas)",
@@ -16,8 +16,7 @@
   "dependencies": {
     "@tauri-apps/api": "^2.2.0",
     "pdf-lib": "^1.17.1",
-    "pdfjs-dist": "^4.8.69",
-    "perfect-freehand": "^1.2.2"
+    "pdfjs-dist": "^4.8.69"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.2.0",

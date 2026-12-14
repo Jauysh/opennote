@@ -19,10 +19,19 @@ export function distanceToSegmentSq(
   return (px - projX) ** 2 + (py - projY) ** 2;
 }
 
+const strokeBoundsCache = new WeakMap<
+  StrokeElement,
+  { count: number; size: number; bounds: RectBounds }
+>();
+
 export function getElementBounds(el: BoardElement): RectBounds {
   switch (el.type) {
     case 'stroke': {
       if (el.points.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
+      const cached = strokeBoundsCache.get(el);
+      if (cached && cached.count === el.points.length && cached.size === el.size) {
+        return cached.bounds;
+      }
       let minX = Infinity;
       let minY = Infinity;
       let maxX = -Infinity;
@@ -34,12 +43,14 @@ export function getElementBounds(el: BoardElement): RectBounds {
         if (p.y > maxY) maxY = p.y;
       }
       const pad = el.size * 0.5;
-      return {
+      const bounds: RectBounds = {
         x: minX - pad,
         y: minY - pad,
         width: Math.max(1, maxX - minX + pad * 2),
         height: Math.max(1, maxY - minY + pad * 2),
       };
+      strokeBoundsCache.set(el, { count: el.points.length, size: el.size, bounds });
+      return bounds;
     }
     case 'shape': {
       const minX = Math.min(el.x1, el.x2);
