@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
 
 PackageIdentifier: Jauysh.OpenNote
-PackageVersion: 1.0.1
+PackageVersion: 1.0.2
 PackageLocale: en-US
 Publisher: Jauysh
 PublisherUrl: https://github.com/Jauysh
@@ -28,6 +28,6 @@ Tags:
   - teaching
   - easinote
   - openboard
-ReleaseNotesUrl: https://github.com/Jauysh/opennote/releases/tag/v1.0.1
+ReleaseNotesUrl: https://github.com/Jauysh/opennote/releases/tag/v1.0.2
 ManifestType: defaultLocale
 ManifestVersion: 1.6.0
