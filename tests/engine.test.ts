@@ -21,17 +21,60 @@ import type { ImageElement, ShapeElement, StrokeElement } from '../src/engine/ty
 
 describe('IR Touch & Palm Erase classification', () => {
   it('detects wide infrared touch patch as palm eraser with proportional radius', () => {
-    const res = classifyPointerGesture({
-      pointerId: 1,
-      pointerType: 'touch',
-      clientX: 400,
-      clientY: 300,
-      width: 58,
-      height: 52,
-      pressure: 0.5,
-    });
+    const res = classifyPointerGesture(
+      {
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: 400,
+        clientY: 300,
+        width: 82,
+        height: 74,
+        pressure: 0.5,
+      },
+      1280,
+    );
     expect(res.kind).toBe('palm-erase');
     expect(res.eraserRadius).toBeGreaterThanOrEqual(45);
+  });
+
+  it('ignores fixed 75px physical-pixel touch boxes from legacy IR frames across DPI viewports', () => {
+    const samples: [number, number][] = [
+      [50, 1280],
+      [56, 1422],
+      [75, 1920],
+    ];
+    for (const [size, vpWidth] of samples) {
+      const res = classifyPointerGesture(
+        {
+          pointerId: 4,
+          pointerType: 'touch',
+          clientX: 250,
+          clientY: 250,
+          width: size,
+          height: size,
+          pressure: 0.5,
+        },
+        vpWidth,
+      );
+      expect(res.kind).toBe('primary');
+    }
+  });
+
+  it('disables palm erase completely when the user or policy turns it off', () => {
+    const res = classifyPointerGesture(
+      {
+        pointerId: 5,
+        pointerType: 'touch',
+        clientX: 300,
+        clientY: 300,
+        width: 120,
+        height: 120,
+        pressure: 0.5,
+      },
+      1280,
+      false,
+    );
+    expect(res.kind).toBe('primary');
   });
 
   it('treats thin touch or stylus as normal drawing input', () => {

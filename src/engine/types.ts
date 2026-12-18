@@ -11,6 +11,7 @@ export type BackgroundTheme =
 export type GridPattern =
   | 'none'
   | 'primary-slanted'
+  | 'primary-slanted-60'
   | 'primary-type2'
   | 'ruled'
   | 'grid-large'

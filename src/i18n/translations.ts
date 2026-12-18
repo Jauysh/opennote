@@ -29,6 +29,7 @@ export interface TranslationSet {
   bgWhite: string;
   gridNone: string;
   gridPrimarySlant: string;
+  gridPrimarySlant60: string;
   gridPrimaryType2: string;
   gridLarge: string;
   gridSquare: string;
@@ -87,6 +88,7 @@ export interface TranslationSet {
   quickPdfBtn: string;
   eraserPartial: string;
   eraserWhole: string;
+  palmErase: string;
   pdfPageRangePrompt: string;
   exitApp: string;
   newLesson: string;
@@ -128,6 +130,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     bgWhite: 'Tablă albă',
     gridNone: 'Fără linii',
     gridPrimarySlant: 'Tip I (Oblic 65°)',
+    gridPrimarySlant60: 'Tip I (Oblic des 60°)',
     gridPrimaryType2: 'Tip II (2 linii)',
     gridLarge: 'Pătrățele mari (cl. 1)',
     gridSquare: 'Pătrățele',
@@ -186,6 +189,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     quickPdfBtn: 'PDF',
     eraserPartial: 'Parțial (Precis)',
     eraserWhole: 'Linie întreagă',
+    palmErase: 'Ștergere cu palma',
     pdfPageRangePrompt: 'PDF-ul are {n} pagini. Introduceți paginile dorite (ex: 1-10 sau 45-48):',
     exitApp: 'Ieșire',
     newLesson: 'Lecție nouă',
@@ -225,6 +229,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     bgWhite: 'Белая доска',
     gridNone: 'Без сетки',
     gridPrimarySlant: '1 кл. Косая (65°)',
+    gridPrimarySlant60: 'Частая косая (60°)',
     gridPrimaryType2: '2 кл. Узкая строка',
     gridLarge: 'Крупная клетка (1 кл.)',
     gridSquare: 'Обычная клетка',
@@ -283,6 +288,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     quickPdfBtn: 'PDF',
     eraserPartial: 'Частичный (Точный)',
     eraserWhole: 'Всю линию',
+    palmErase: 'Стирание ладонью',
     pdfPageRangePrompt: 'В PDF {n} стр. Какие страницы открыть? (например: 1-10 или 45-48):',
     exitApp: 'Выход',
     newLesson: 'Новый урок',
@@ -322,6 +328,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     bgWhite: 'Whiteboard',
     gridNone: 'Blank',
     gridPrimarySlant: '1st Gr. Slant (65°)',
+    gridPrimarySlant60: '60° Dense Slant',
     gridPrimaryType2: '2nd Gr. Double-line',
     gridLarge: 'Large Grid (1st Gr.)',
     gridSquare: 'Math grid',
@@ -380,6 +387,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     quickPdfBtn: 'PDF',
     eraserPartial: 'Partial (Split)',
     eraserWhole: 'Whole stroke',
+    palmErase: 'Palm erase',
     pdfPageRangePrompt: 'PDF has {n} pages. Enter page range to open (e.g. 1-10 or 45-48):',
     exitApp: 'Exit',
     newLesson: 'New lesson',
@@ -419,6 +427,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     bgWhite: 'Beyaz tahta',
     gridNone: 'Çizgisiz',
     gridPrimarySlant: '1. Sınıf Eğik (65°)',
+    gridPrimarySlant60: '60° Sık Eğik Yazı',
     gridPrimaryType2: '2. Sınıf Çift Çizgi',
     gridLarge: 'Büyük Kareli (1. Sınıf)',
     gridSquare: 'Kareli',
@@ -477,6 +486,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     quickPdfBtn: 'PDF',
     eraserPartial: 'Kısmi (Hassas)',
     eraserWhole: 'Tam çizgi',
+    palmErase: 'Avuç içi silgi',
     pdfPageRangePrompt: 'PDF {n} sayfa içeriyor. Açılacak sayfaları girin (örn: 1-10 veya 45-48):',
     exitApp: 'Çıkış',
     newLesson: 'Yeni ders',

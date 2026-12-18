@@ -5,18 +5,26 @@ export interface GestureClassification {
   eraserRadius: number;
 }
 
-const PALM_MIN_AXIS_PX = 42;
-const PALM_MIN_AREA_PX = 1400;
+const PALM_MIN_AXIS_FLOOR_PX = 64;
+const PALM_VIEWPORT_RATIO = 0.052;
+const PALM_AREA_FACTOR = 0.85;
 const MIN_SCALE = 0.35;
 const MAX_SCALE = 4.0;
 
-export function classifyPointerGesture(sample: PointerSample): GestureClassification {
-  if (sample.pointerType === 'touch') {
+export function classifyPointerGesture(
+  sample: PointerSample,
+  viewportWidth = 1280,
+  palmEraseEnabled = true,
+): GestureClassification {
+  if (palmEraseEnabled && sample.pointerType === 'touch') {
+    const vpW = Math.max(640, viewportWidth || 1280);
+    const minAxis = Math.max(PALM_MIN_AXIS_FLOOR_PX, Math.round(vpW * PALM_VIEWPORT_RATIO));
+    const minArea = Math.round(minAxis * minAxis * PALM_AREA_FACTOR);
     const w = Math.max(0, sample.width || 0);
     const h = Math.max(0, sample.height || 0);
-    if (w >= PALM_MIN_AXIS_PX || h >= PALM_MIN_AXIS_PX || w * h >= PALM_MIN_AREA_PX) {
+    if (w >= minAxis || h >= minAxis || w * h >= minArea) {
       const span = Math.max(w, h);
-      const radius = Math.max(38, Math.min(96, Math.round(span * 0.9)));
+      const radius = Math.max(42, Math.min(96, Math.round(span * 0.85)));
       return { kind: 'palm-erase', eraserRadius: radius };
     }
   }

@@ -87,4 +87,31 @@ describe('Primary School Notebook Rulings (World-Space 1:1)', () => {
     expect(new TextDecoder().decode(pdfBytes.slice(0, 5))).toBe('%PDF-');
     expect(pdfBytes.byteLength).toBeGreaterThan(1200);
   });
+
+  it('generates dense 60-degree slanted handwriting grid, equal bands, margin, and valid PDF export', async () => {
+    const prims = computeNotebookPrimitives(
+      'primary-slanted-60',
+      { x: 0, y: 0, width: 1920, height: 1080 },
+      true,
+    );
+    expect(prims.slantLines.length).toBeGreaterThanOrEqual(40);
+    expect(prims.dashedLines.length).toBeGreaterThanOrEqual(7);
+    expect(prims.solidLines.length - prims.slantLines.length).toBeGreaterThanOrEqual(14);
+    expect(prims.marginLine?.x1).toBe(128);
+
+    const slanted = prims.slantLines[0];
+    expect(slanted).toBeDefined();
+    if (slanted) {
+      const dx = Math.abs(slanted.x1 - slanted.x2);
+      const dy = Math.abs(slanted.y2 - slanted.y1);
+      expect(dx / dy).toBeCloseTo(Math.cos((60 * Math.PI) / 180) / Math.sin((60 * Math.PI) / 180), 2);
+    }
+
+    const store = new BoardStore();
+    store.setBackground('notebook-white', 'primary-slanted-60');
+    store.setNotebookOptions(true, false);
+    const pdfBytes = await exportDocumentToPdfBytes(store.doc, { printFriendlyWhite: false });
+    expect(new TextDecoder().decode(pdfBytes.slice(0, 5))).toBe('%PDF-');
+    expect(pdfBytes.byteLength).toBeGreaterThan(1200);
+  });
 });

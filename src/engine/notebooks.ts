@@ -31,6 +31,7 @@ export interface NotebookPresetMeta {
 export const NOTEBOOK_PRESETS: NotebookPresetMeta[] = [
   { pattern: 'none', defaultMargin: false },
   { pattern: 'primary-slanted', defaultMargin: true },
+  { pattern: 'primary-slanted-60', defaultMargin: true },
   { pattern: 'primary-type2', defaultMargin: true },
   { pattern: 'ruled', defaultMargin: true },
   { pattern: 'grid-large', defaultMargin: true },
@@ -43,6 +44,7 @@ export const NOTEBOOK_PRESETS: NotebookPresetMeta[] = [
 
 export const MARGIN_WORLD_X = 128;
 const COT_65_DEG = Math.cos((65 * Math.PI) / 180) / Math.sin((65 * Math.PI) / 180);
+const COT_60_DEG = Math.cos((60 * Math.PI) / 180) / Math.sin((60 * Math.PI) / 180);
 
 function snapStart(minVal: number, step: number): number {
   return Math.floor(minVal / step) * step;
@@ -138,6 +140,38 @@ export function computeNotebookPrimitives(
     return out;
   }
 
+  if (pattern === 'primary-slanted-60') {
+    // Dense 60° slanted handwriting grid (1:1:1 dotted-solid-solid equal bands + tight 60° slant cells)
+    const rowH = 44;
+    const band = rowH * 3;
+    for (let base = snapStart(yMin, band) - band; base <= yMax + band; base += band) {
+      const yMid = base;
+      const yTop = base + rowH;
+      const yBot = base + rowH * 2;
+      if (yMid >= yMin && yMid <= yMax) {
+        out.dashedLines.push({ x1: xMin, y1: yMid, x2: xMax, y2: yMid });
+      }
+      if (yTop >= yMin && yTop <= yMax) {
+        out.solidLines.push({ x1: xMin, y1: yTop, x2: xMax, y2: yTop });
+      }
+      if (yBot >= yMin && yBot <= yMax) {
+        out.solidLines.push({ x1: xMin, y1: yBot, x2: xMax, y2: yBot });
+      }
+    }
+
+    // Dense 60° slant lines running bottom-left to top-right
+    const slantStep = 40;
+    const totalShiftX = (yMax - yMin) * COT_60_DEG;
+    const startX = snapStart(xMin - totalShiftX, slantStep) - slantStep;
+    for (let xBot = startX; xBot <= xMax + totalShiftX + slantStep; xBot += slantStep) {
+      const xTop = xBot + totalShiftX;
+      const seg = { x1: xBot, y1: yMax, x2: xTop, y2: yMin };
+      out.slantLines.push(seg);
+      out.solidLines.push(seg);
+    }
+    return out;
+  }
+
   if (pattern === 'primary-type2') {
     // Caiet Tip II / 2nd-grade narrow double-line + dashed ascender
     const band = 128;
@@ -209,6 +243,16 @@ export function getPatternPreviewSvg(pattern: GridPattern): string {
         <line x1="2" y1="15" x2="54" y2="15"/><line x1="2" y1="24" x2="54" y2="24"/>
         <line x1="2" y1="31" x2="54" y2="31" stroke-dasharray="2 2" opacity="0.6"/>
         <line x1="12" y1="36" x2="26" y2="2" opacity="0.75"/><line x1="28" y1="36" x2="42" y2="2" opacity="0.75"/>
+        <line x1="48" y1="2" x2="48" y2="36" stroke="${red}" stroke-width="1.4"/>
+      </svg>`;
+    case 'primary-slanted-60':
+      return `<svg viewBox="0 0 56 38" stroke="${stroke}" stroke-width="1.1" fill="none">
+        <line x1="2" y1="5" x2="54" y2="5" stroke-dasharray="2 2" opacity="0.65"/>
+        <line x1="2" y1="14" x2="54" y2="14"/><line x1="2" y1="23" x2="54" y2="23"/>
+        <line x1="2" y1="32" x2="54" y2="32" stroke-dasharray="2 2" opacity="0.65"/>
+        <line x1="2" y1="36" x2="21" y2="2" opacity="0.7"/><line x1="11" y1="36" x2="30" y2="2" opacity="0.7"/>
+        <line x1="20" y1="36" x2="39" y2="2" opacity="0.7"/><line x1="29" y1="36" x2="48" y2="2" opacity="0.7"/>
+        <line x1="38" y1="36" x2="54" y2="8" opacity="0.7"/>
         <line x1="48" y1="2" x2="48" y2="36" stroke="${red}" stroke-width="1.4"/>
       </svg>`;
     case 'primary-type2':

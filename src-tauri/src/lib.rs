@@ -64,6 +64,7 @@ pub struct FleetPolicy {
     pub organization_name: Option<String>,
     pub default_theme: Option<String>,
     pub disable_auto_update: Option<bool>,
+    pub disable_palm_erase: Option<bool>,
 }
 
 fn parse_semver_tuple(v: &str) -> (u32, u32, u32) {

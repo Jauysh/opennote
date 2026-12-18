@@ -166,6 +166,7 @@ class OpenNoteApp {
   private editingLicenseInline = false;
   private lastInteractionAt = Date.now();
   private partialEraser = true;
+  private palmEraseEnabled = localStorage.getItem('opennote_palm_erase') !== '0';
 
   private splitCount: SplitCount = 1;
   private studentZones: StudentZoneConfig[] = [
@@ -305,6 +306,7 @@ class OpenNoteApp {
         organizationName?: string;
         defaultTheme?: string;
         disableAutoUpdate?: boolean;
+        disablePalmErase?: boolean;
       } | null>('load_fleet_policy');
       if (!policy) return;
 
@@ -329,6 +331,9 @@ class OpenNoteApp {
       }
       if (policy.disableAutoUpdate) {
         this.autoUpdateDisabled = true;
+      }
+      if (policy.disablePalmErase && localStorage.getItem('opennote_palm_erase') === null) {
+        this.palmEraseEnabled = false;
       }
     } catch {
       // Optional IT fleet policy absent or unreadable
@@ -833,7 +838,8 @@ class OpenNoteApp {
       return this.applyMagneticSnapScreen(sx, sy);
     };
 
-    const coalesced = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    const rawCoalesced = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+    const coalesced = rawCoalesced && rawCoalesced.length > 0 ? rawCoalesced : [e];
     const minStep = 1.15 / this.viewport.scale;
     const stroke = state.stroke;
     const pts = stroke.points;
@@ -973,15 +979,19 @@ class OpenNoteApp {
             )
           : this.applyMagneticSnapScreen(e.clientX, e.clientY);
 
-      const gesture = classifyPointerGesture({
-        pointerId: e.pointerId,
-        pointerType: e.pointerType,
-        clientX: clampedScreen.x,
-        clientY: clampedScreen.y,
-        width: e.width,
-        height: e.height,
-        pressure: e.pressure,
-      });
+      const gesture = classifyPointerGesture(
+        {
+          pointerId: e.pointerId,
+          pointerType: e.pointerType,
+          clientX: clampedScreen.x,
+          clientY: clampedScreen.y,
+          width: e.width,
+          height: e.height,
+          pressure: e.pressure,
+        },
+        window.innerWidth,
+        this.palmEraseEnabled,
+      );
 
       const world = screenToWorld(clampedScreen.x, clampedScreen.y, this.viewport);
       const effectiveTool: ActiveTool =
@@ -1320,15 +1330,19 @@ class OpenNoteApp {
         state.stroke &&
         state.stroke.points.length < 10
       ) {
-        const g = classifyPointerGesture({
-          pointerId: e.pointerId,
-          pointerType: e.pointerType,
-          clientX: e.clientX,
-          clientY: e.clientY,
-          width: e.width,
-          height: e.height,
-          pressure: e.pressure,
-        });
+        const g = classifyPointerGesture(
+          {
+            pointerId: e.pointerId,
+            pointerType: e.pointerType,
+            clientX: e.clientX,
+            clientY: e.clientY,
+            width: e.width,
+            height: e.height,
+            pressure: e.pressure,
+          },
+          window.innerWidth,
+          this.palmEraseEnabled,
+        );
         if (g.kind === 'palm-erase') {
           if (state.holdSnapTimer) clearTimeout(state.holdSnapTimer);
           state.stroke = undefined;
@@ -2325,6 +2339,9 @@ class OpenNoteApp {
           <button class="action-chip ${this.partialEraser ? 'selected' : ''}" data-emode="partial">✂️ ${t(L, 'eraserPartial')}</button>
           <button class="action-chip ${!this.partialEraser ? 'selected' : ''}" data-emode="whole">🧹 ${t(L, 'eraserWhole')}</button>
         </div>
+        <button class="action-chip ${this.palmEraseEnabled ? 'selected' : ''}" style="width:100%;margin-bottom:10px;justify-content:center;" data-palm-toggle>
+          ✋ ${t(L, 'palmErase')}: ${this.palmEraseEnabled ? 'ON' : 'OFF'}
+        </button>
         <div class="size-row">
           ${[20, 34, 56]
             .map(
@@ -2344,6 +2361,11 @@ class OpenNoteApp {
           this.partialEraser = b.dataset.emode === 'partial';
           this.renderPopover();
         });
+      });
+      panel.querySelector<HTMLButtonElement>('[data-palm-toggle]')?.addEventListener('click', () => {
+        this.palmEraseEnabled = !this.palmEraseEnabled;
+        localStorage.setItem('opennote_palm_erase', this.palmEraseEnabled ? '1' : '0');
+        this.renderPopover();
       });
       panel.querySelectorAll<HTMLButtonElement>('[data-er]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -2465,6 +2487,7 @@ class OpenNoteApp {
       const grids: { id: GridPattern; label: string }[] = [
         { id: 'none', label: t(L, 'gridNone') },
         { id: 'primary-slanted', label: t(L, 'gridPrimarySlant') },
+        { id: 'primary-slanted-60', label: t(L, 'gridPrimarySlant60') },
         { id: 'primary-type2', label: t(L, 'gridPrimaryType2') },
         { id: 'ruled', label: t(L, 'gridRuled') },
         { id: 'grid-large', label: t(L, 'gridLarge') },

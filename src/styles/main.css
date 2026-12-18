@@ -230,8 +230,8 @@ body,
 }
 
 .popover-panel.notebook-popover {
-  max-width: 690px;
-  width: min(94vw, 690px);
+  max-width: 780px;
+  width: min(94vw, 780px);
 }
 
 .on-brand-banner {
@@ -375,7 +375,7 @@ body,
 /* Visual Notebook Ruling Picker Cards */
 .notebook-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
   gap: 8px;
   margin-bottom: 12px;
 }
