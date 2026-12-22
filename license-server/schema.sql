@@ -41,3 +41,15 @@ CREATE TABLE IF NOT EXISTS site_events (
   count INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (day, event, ref, country)
 );
+
+CREATE TABLE IF NOT EXISTS leads (
+  id TEXT PRIMARY KEY,
+  org TEXT NOT NULL,
+  tier TEXT NOT NULL,
+  boards INTEGER NOT NULL DEFAULT 50,
+  contact TEXT NOT NULL,
+  payment_method TEXT NOT NULL,
+  notes TEXT,
+  country TEXT NOT NULL DEFAULT 'XX',
+  created_at TEXT NOT NULL
+);

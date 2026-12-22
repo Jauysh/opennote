@@ -398,6 +398,117 @@
         font-size: 13px;
         text-align: center;
       }
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(6, 26, 51, 0.72);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 100;
+      }
+      .modal-backdrop.open {
+        display: flex;
+      }
+      .modal-box {
+        background: #fff;
+        border-radius: 20px;
+        max-width: 470px;
+        width: 100%;
+        padding: 24px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+        border: 1.5px solid var(--ice);
+      }
+      .modal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+      }
+      .modal-head h3 {
+        margin: 0;
+        color: var(--navy);
+        font-size: 19px;
+      }
+      .modal-close {
+        border: none;
+        background: #f1f5f9;
+        color: var(--navy);
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        font-size: 18px;
+        cursor: pointer;
+        font-weight: 800;
+      }
+      .field {
+        margin-bottom: 11px;
+      }
+      .field label {
+        display: block;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--navy);
+        margin-bottom: 4px;
+      }
+      .field input,
+      .field select,
+      .field textarea {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1.5px solid #cbd5e1;
+        font: inherit;
+        font-size: 14px;
+        color: var(--text);
+        background: #fff;
+      }
+      .field-row {
+        display: grid;
+        grid-template-columns: 1fr 120px;
+        gap: 10px;
+      }
+      .lead-submit {
+        width: 100%;
+        border: none;
+        border-radius: 12px;
+        padding: 12px 16px;
+        background: var(--emerald);
+        color: #fff;
+        font-weight: 800;
+        font-size: 15px;
+        cursor: pointer;
+        margin-top: 4px;
+      }
+      .lead-submit:disabled {
+        opacity: 0.65;
+        cursor: wait;
+      }
+      .lead-status {
+        margin-top: 10px;
+        font-size: 13.5px;
+        font-weight: 700;
+        padding: 10px 12px;
+        border-radius: 10px;
+        display: none;
+      }
+      .lead-status.ok {
+        display: block;
+        background: rgba(19, 121, 75, 0.12);
+        color: #065f46;
+      }
+      .lead-status.err {
+        display: block;
+        background: #fee2e2;
+        color: #991b1b;
+      }
+      .hp-field {
+        position: absolute;
+        left: -9999px;
+        opacity: 0;
+        pointer-events: none;
+      }
     </style>
   </head>
   <body>
@@ -610,7 +721,7 @@
                 <li>✓ Official invoice &amp; priority support</li>
               </ul>
             </div>
-            <a class="price-cta" href="https://github.com/Jauysh/opennote/issues/new?title=OpenNote+School+Site+License+Inquiry">Request School License</a>
+            <a class="price-cta" href="#request-license" data-lead-tier="school" data-lead-boards="50">Request School License</a>
           </div>
 
           <div class="price-card">
@@ -625,7 +736,7 @@
                 <li>✓ Offline LAN update package &amp; SLA</li>
               </ul>
             </div>
-            <a class="price-cta" href="https://github.com/Jauysh/opennote/issues/new?title=OpenNote+Network+Enterprise+License+Inquiry">Contact for Network</a>
+            <a class="price-cta" href="#request-license" data-lead-tier="network" data-lead-boards="250">Contact for Network</a>
           </div>
 
           <div class="price-card">
@@ -640,7 +751,7 @@
                 <li>✓ Volume &amp; annual distributor agreements</li>
               </ul>
             </div>
-            <a class="price-cta" href="https://github.com/Jauysh/opennote/issues/new?title=OpenNote+Hardware+OEM+Licensing+Inquiry">OEM Partnership</a>
+            <a class="price-cta" href="#request-license" data-lead-tier="oem" data-lead-boards="100">OEM Partnership</a>
           </div>
         </div>
       </div>
@@ -693,6 +804,54 @@ Remove-Item $exe -Force -ErrorAction SilentlyContinue</code></pre>
         </div>
       </div>
     </section>
+
+    <div class="modal-backdrop" id="lead-modal" role="dialog" aria-modal="true" aria-labelledby="lm-title">
+      <div class="modal-box">
+        <div class="modal-head">
+          <h3 id="lm-title">Request License / Invoice</h3>
+          <button type="button" class="modal-close" id="lm-close" aria-label="Close">×</button>
+        </div>
+        <form id="lead-form">
+          <div class="field">
+            <label for="lf-org" id="lm-org-lbl">School / Organization Name *</label>
+            <input id="lf-org" name="org" required maxlength="120" placeholder="e.g. Bilim Lyceum #45" />
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="lf-tier" id="lm-tier-lbl">License Plan</label>
+              <select id="lf-tier" name="tier">
+                <option value="school">School Site ($199/yr)</option>
+                <option value="network">Network / Enterprise ($899/yr)</option>
+                <option value="oem">Hardware OEM ($3–$8/panel)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="lf-boards" id="lm-boards-lbl">Boards</label>
+              <input id="lf-boards" name="boards" type="number" min="1" max="10000" value="50" required />
+            </div>
+          </div>
+          <div class="field">
+            <label for="lf-contact" id="lm-contact-lbl">Email, WhatsApp, or Phone *</label>
+            <input id="lf-contact" name="contact" required maxlength="120" placeholder="email@school.edu or +7 701 ..." />
+          </div>
+          <div class="field">
+            <label for="lf-pay" id="lm-pay-lbl">Preferred Payment</label>
+            <select id="lf-pay" name="paymentMethod">
+              <option value="invoice">Official Invoice / Bank Transfer</option>
+              <option value="kaspi">Kaspi Pay / QR (KZ)</option>
+              <option value="card">Card / Apple Pay (International)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="lf-notes" id="lm-notes-lbl">Notes (optional)</label>
+            <textarea id="lf-notes" name="notes" rows="2" maxlength="400" placeholder="BIN/VAT details, preferred language, etc."></textarea>
+          </div>
+          <input class="hp-field" type="text" name="website" tabindex="-1" autocomplete="off" />
+          <button type="submit" class="lead-submit" id="lm-submit">Send Request</button>
+          <div class="lead-status" id="lm-status"></div>
+        </form>
+      </div>
+    </div>
 
     <footer>
       <div class="container">
@@ -766,7 +925,8 @@ Remove-Item $exe -Force -ErrorAction SilentlyContinue</code></pre>
         .catch(() => {});
       // Zero-cookie privacy-first landing analytics (no cookies, no IP storage)
       (function () {
-        const EP = 'https://opennote-license-server.opennote-edu.workers.dev/api/event';
+        const API_BASE = 'https://opennote-license-server.opennote-edu.workers.dev';
+        const EP = API_BASE + '/api/event';
         const send = (ev) => {
           const payload = JSON.stringify({ event: ev, ref: document.referrer || '' });
           if (navigator.sendBeacon) {
@@ -783,6 +943,83 @@ Remove-Item $exe -Force -ErrorAction SilentlyContinue</code></pre>
           if (href.endsWith('.exe')) send('download_exe');
           else if (href.endsWith('.msi')) send('download_msi');
           else if (a.classList.contains('price-cta')) send('pricing_click');
+        });
+
+        const LEAD_I18N = {
+          en: { title: 'Request License / Invoice', org: 'School / Organization Name *', tier: 'License Plan', boards: 'Boards', contact: 'Email, WhatsApp, or Phone *', pay: 'Preferred Payment', notes: 'Notes (optional)', submit: 'Send Request', sending: 'Sending...', ok: 'Request received! Reference: ' },
+          ru: { title: 'Запросить лицензию / счёт', org: 'Название школы / организации *', tier: 'Тариф', boards: 'Досок', contact: 'Email, WhatsApp или телефон *', pay: 'Способ оплаты', notes: 'Комментарий (необязательно)', submit: 'Отправить заявку', sending: 'Отправка...', ok: 'Заявка принята! Номер: ' },
+          kz: { title: 'Лицензия / Шот-фактура сұрау', org: 'Мектеп / ұйым атауы *', tier: 'Тариф', boards: 'Тақта', contact: 'Email, WhatsApp немесе телефон *', pay: 'Төлем тәсілі', notes: 'Қосымша ақпарат (міндетті емес)', submit: 'Өтінім жіберу', sending: 'Жіберілуде...', ok: 'Өтінім қабылданды! Нөмірі: ' },
+          tr: { title: 'Lisans / Fatura Talebi', org: 'Okul / Kurum Adı *', tier: 'Plan', boards: 'Tahta', contact: 'E-posta, WhatsApp veya Telefon *', pay: 'Ödeme Yöntemi', notes: 'Notlar (isteğe bağlı)', submit: 'Talep Gönder', sending: 'Gönderiliyor...', ok: 'Talebiniz alındı! Referans: ' },
+          ro: { title: 'Solicită Licență / Factură', org: 'Numele Școlii / Organizației *', tier: 'Plan', boards: 'Table', contact: 'Email, WhatsApp sau Telefon *', pay: 'Metodă de plată', notes: 'Detalii (opțional)', submit: 'Trimite solicitarea', sending: 'Se trimite...', ok: 'Solicitare primită! Referință: ' },
+        };
+        let activeLang = 'en';
+        const modal = document.getElementById('lead-modal');
+        const form = document.getElementById('lead-form');
+        const statusEl = document.getElementById('lm-status');
+        const submitBtn = document.getElementById('lm-submit');
+        const applyLeadLang = (lang) => {
+          activeLang = LEAD_I18N[lang] ? lang : 'en';
+          const t = LEAD_I18N[activeLang];
+          document.getElementById('lm-title').textContent = t.title;
+          document.getElementById('lm-org-lbl').textContent = t.org;
+          document.getElementById('lm-tier-lbl').textContent = t.tier;
+          document.getElementById('lm-boards-lbl').textContent = t.boards;
+          document.getElementById('lm-contact-lbl').textContent = t.contact;
+          document.getElementById('lm-pay-lbl').textContent = t.pay;
+          document.getElementById('lm-notes-lbl').textContent = t.notes;
+          submitBtn.textContent = t.submit;
+        };
+        document.querySelectorAll('.lang-btn').forEach((btn) => {
+          btn.addEventListener('click', () => applyLeadLang(btn.dataset.l));
+        });
+        document.querySelectorAll('a[data-lead-tier]').forEach((el) => {
+          el.addEventListener('click', (e) => {
+            e.preventDefault();
+            document.getElementById('lf-tier').value = el.dataset.leadTier || 'school';
+            document.getElementById('lf-boards').value = el.dataset.leadBoards || '50';
+            statusEl.className = 'lead-status';
+            statusEl.textContent = '';
+            modal.classList.add('open');
+            document.getElementById('lf-org').focus();
+          });
+        });
+        const closeModal = () => modal.classList.remove('open');
+        document.getElementById('lm-close').addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const t = LEAD_I18N[activeLang];
+          submitBtn.disabled = true;
+          submitBtn.textContent = t.sending;
+          statusEl.className = 'lead-status';
+          const fd = new FormData(form);
+          try {
+            const res = await fetch(API_BASE + '/api/lead', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                org: fd.get('org'),
+                tier: fd.get('tier'),
+                boards: Number(fd.get('boards') || 50),
+                contact: fd.get('contact'),
+                paymentMethod: fd.get('paymentMethod'),
+                notes: fd.get('notes'),
+                website: fd.get('website'),
+              }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.error || 'Request failed');
+            statusEl.className = 'lead-status ok';
+            statusEl.textContent = t.ok + (data.id || 'OK');
+            form.reset();
+          } catch (err) {
+            statusEl.className = 'lead-status err';
+            statusEl.textContent = err && err.message ? err.message : 'Network error. Please retry.';
+          } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = t.submit;
+          }
         });
       })();
     </script>

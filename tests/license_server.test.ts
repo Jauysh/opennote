@@ -36,6 +36,20 @@ function createMemoryD1(): D1DatabaseLike {
   const licenses = new Map<string, StoredLicense>();
   const activations = new Map<string, StoredActivation>();
   const alertLog = new Set<string>();
+  const leads = new Map<
+    string,
+    {
+      id: string;
+      org: string;
+      tier: string;
+      boards: number;
+      contact: string;
+      payment_method: string;
+      notes: string | null;
+      country: string;
+      created_at: string;
+    }
+  >();
   const siteEvents = new Map<
     string,
     { day: string; event: string; ref: string; country: string; count: number }
@@ -99,6 +113,13 @@ function createMemoryD1(): D1DatabaseLike {
               .map((r) => ({ ...r }));
             return { results: rows as T[] };
           }
+          if (q === 'SELECT * FROM leads ORDER BY created_at DESC LIMIT 15') {
+            const rows = Array.from(leads.values())
+              .sort((a, b) => b.created_at.localeCompare(a.created_at))
+              .slice(0, 15)
+              .map((r) => ({ ...r }));
+            return { results: rows as T[] };
+          }
           if (q === 'SELECT event, ref, country, count FROM site_events WHERE day >= ?') {
             const since = String(bound[0]);
             const rows = Array.from(siteEvents.values())
@@ -144,6 +165,21 @@ function createMemoryD1(): D1DatabaseLike {
           }
           if (q === 'INSERT INTO alert_log (license_id, alert_key, sent_at) VALUES (?, ?, ?)') {
             alertLog.add(`${String(bound[0])}:${String(bound[1])}`);
+            return { success: true };
+          }
+          if (q.startsWith('INSERT INTO leads')) {
+            const row = {
+              id: String(bound[0]),
+              org: String(bound[1]),
+              tier: String(bound[2]),
+              boards: Number(bound[3]),
+              contact: String(bound[4]),
+              payment_method: String(bound[5]),
+              notes: bound[6] === null ? null : String(bound[6]),
+              country: String(bound[7]),
+              created_at: String(bound[8]),
+            };
+            leads.set(row.id, row);
             return { success: true };
           }
           if (q.startsWith('INSERT INTO licenses')) {
@@ -689,5 +725,100 @@ describe('Cloudflare Worker License Server (Heartbeat, Telegram Bot & Payment We
     const secondRun = await runDailyAlerts(env, NOW);
     expect(secondRun.alertsSent).toBe(0);
     expect(sentMessages.length).toBe(0);
+  });
+
+  it('accepts landing page license leads, filters honeypot spam, notifies Telegram with /issue command, and lists via /leads', async () => {
+    const { env } = await createTestWorkerEnv();
+    const sentMessages: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).includes('api.telegram.org')) {
+          const parsed = JSON.parse(String(init?.body || '{}')) as { text?: string };
+          if (parsed.text) sentMessages.push(parsed.text);
+        }
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }),
+    );
+
+    // 1. CORS preflight
+    const opt = await handleRequest(
+      new Request('https://license.example.workers.dev/api/lead', { method: 'OPTIONS' }),
+      env,
+      NOW,
+    );
+    expect(opt.status).toBe(204);
+    expect(opt.headers.get('Access-Control-Allow-Origin')).toBe('*');
+
+    // 2. Honeypot silently succeeds with 0 Telegram messages
+    const spamRes = await handleRequest(
+      new Request('https://license.example.workers.dev/api/lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          org: 'Spam Bot',
+          contact: 'spam@bot.io',
+          website: 'https://spam.example',
+        }),
+      }),
+      env,
+      NOW,
+    );
+    expect(spamRes.status).toBe(200);
+    expect(sentMessages.length).toBe(0);
+
+    // 3. Invalid payload -> 400
+    const badRes = await handleRequest(
+      new Request('https://license.example.workers.dev/api/lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ org: 'A', contact: 'x' }),
+      }),
+      env,
+      NOW,
+    );
+    expect(badRes.status).toBe(400);
+
+    // 4. Valid lead -> stored in D1 + Telegram notification with ready /issue command
+    const okRes = await handleRequest(
+      new Request('https://license.example.workers.dev/api/lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          org: 'Bilim Lyceum #45',
+          tier: 'school',
+          boards: 40,
+          contact: '+7 701 555 1234',
+          paymentMethod: 'kaspi',
+          notes: 'Need Kaspi Pay invoice',
+        }),
+      }),
+      env,
+      NOW,
+    );
+    expect(okRes.status).toBe(200);
+    const okBody = (await okRes.json()) as { ok: boolean; id: string };
+    expect(okBody.ok).toBe(true);
+    expect(okBody.id).toMatch(/^LEAD-2026-/);
+    expect(sentMessages[0]).toContain('Bilim Lyceum #45');
+    expect(sentMessages[0]).toContain('/issue "Bilim Lyceum #45" school 40 2027-12-22');
+
+    // 5. /leads Telegram command lists the stored lead
+    sentMessages.length = 0;
+    const listRes = await handleRequest(
+      new Request('https://license.example.workers.dev/telegram/super-secret-path', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: { chat: { id: '123456789' }, from: { id: '123456789' }, text: '/leads' },
+        }),
+      }),
+      env,
+      NOW,
+    );
+    expect(listRes.status).toBe(200);
+    expect(sentMessages[0]).toContain(okBody.id);
+    expect(sentMessages[0]).toContain('kaspi');
+    expect(sentMessages[0]).toContain('+7 701 555 1234');
   });
 });

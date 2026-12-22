@@ -52,6 +52,8 @@ const ACTIVE_WINDOW_MS = 45 * 86_400_000;
 const BOARD_HASH_RE = /^[a-f0-9]{16,128}$/i;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ALLOWED_SITE_EVENTS = new Set(['pageview', 'download_exe', 'download_msi', 'pricing_click']);
+const ALLOWED_LEAD_TIERS = new Set<LicenseTier>(['school', 'network', 'oem']);
+const ALLOWED_PAYMENT_METHODS = new Set(['invoice', 'kaspi', 'card']);
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -71,6 +73,18 @@ interface LicenseRow {
   buyer_email: string | null;
   order_ref: string | null;
   token: string;
+  created_at: string;
+}
+
+interface LeadRow {
+  id: string;
+  org: string;
+  tier: string;
+  boards: number;
+  contact: string;
+  payment_method: string;
+  notes: string | null;
+  country: string;
   created_at: string;
 }
 
@@ -360,6 +374,93 @@ function generateLicenseId(nowMs: number): string {
     .join('')
     .toUpperCase();
   return `LIC-${year}-${hex}`;
+}
+
+function generateLeadId(nowMs: number): string {
+  const year = new Date(nowMs).getUTCFullYear();
+  const rand = new Uint8Array(3);
+  globalThis.crypto.getRandomValues(rand);
+  const hex = Array.from(rand, (b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+  return `LEAD-${year}-${hex}`;
+}
+
+async function handleLeadRequest(
+  request: Request,
+  env: WorkerEnv,
+  nowMs: number,
+): Promise<Response> {
+  let body: {
+    org?: string;
+    tier?: string;
+    boards?: number | string;
+    contact?: string;
+    paymentMethod?: string;
+    notes?: string;
+    website?: string;
+  };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON body' }, 400, CORS_HEADERS);
+  }
+
+  // Invisible honeypot field: silently ignore spam bots
+  if (String(body.website || '').trim()) {
+    return jsonResponse({ ok: true }, 200, CORS_HEADERS);
+  }
+
+  const org = String(body.org || '').trim().slice(0, 120);
+  const contact = String(body.contact || '').trim().slice(0, 120);
+  const tier = String(body.tier || 'school').trim().toLowerCase() as LicenseTier;
+  const rawBoards = Number(body.boards ?? 50);
+  const boards = Number.isFinite(rawBoards)
+    ? Math.max(1, Math.min(10000, Math.round(rawBoards)))
+    : 50;
+  const rawPay = String(body.paymentMethod || 'invoice').trim().toLowerCase();
+  const paymentMethod = ALLOWED_PAYMENT_METHODS.has(rawPay) ? rawPay : 'invoice';
+  const notes = String(body.notes || '').trim().slice(0, 400) || null;
+
+  if (org.length < 2 || contact.length < 3 || !ALLOWED_LEAD_TIERS.has(tier)) {
+    return jsonResponse(
+      { error: 'Please provide organization name, valid plan, and contact details.' },
+      400,
+      CORS_HEADERS,
+    );
+  }
+
+  const id = generateLeadId(nowMs);
+  const createdAt = new Date(nowMs).toISOString();
+  const cfCountry = (request as Request & { cf?: { country?: string } }).cf?.country;
+  const country =
+    String(cfCountry || 'XX')
+      .toUpperCase()
+      .replace(/[^A-Z]/g, '')
+      .slice(0, 2) || 'XX';
+
+  await env.DB.prepare(
+    `INSERT INTO leads (id, org, tier, boards, contact, payment_method, notes, country, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(id, org, tier, boards, contact, paymentMethod, notes, country, createdAt)
+    .run();
+
+  if (env.TELEGRAM_ADMIN_CHAT_ID) {
+    const safeOrg = org.replace(/"/g, "'");
+    const nextYear = addOneYearIso(nowMs);
+    const lines = [
+      `📩 New License Lead (${id})`,
+      `Org: ${org}`,
+      `Tier: ${tier} | Boards: ${boards} | Payment: ${paymentMethod} | Country: ${country}`,
+      `Contact: ${contact}`,
+    ];
+    if (notes) lines.push(`Notes: ${notes}`);
+    lines.push('', 'Quick issue after payment:', `/issue "${safeOrg}" ${tier} ${boards} ${nextYear}`);
+    await sendTelegramMessage(env, env.TELEGRAM_ADMIN_CHAT_ID, lines.join('\n'));
+  }
+
+  return jsonResponse({ ok: true, id }, 200, CORS_HEADERS);
 }
 
 function addOneYearIso(nowMs: number): string {
@@ -654,11 +755,28 @@ async function handleTelegram(
         '/issue "School Name" <school|network|oem> <boards> <YYYY-MM-DD|lifetime> [offline]',
         '/stats [LIC-ID]',
         '/metrics',
+        '/leads',
         '/revoke <LIC-ID> [reason]',
         '/unrevoke <LIC-ID>',
         '/extend <LIC-ID> <YYYY-MM-DD|lifetime>',
       ].join('\n'),
     );
+    return jsonResponse({ ok: true });
+  }
+
+  if (cmd === '/leads') {
+    const rows = (
+      await env.DB.prepare('SELECT * FROM leads ORDER BY created_at DESC LIMIT 15').all<LeadRow>()
+    ).results;
+    if (rows.length === 0) {
+      await sendTelegramMessage(env, chatId, 'No license inquiries yet.');
+      return jsonResponse({ ok: true });
+    }
+    const lines = rows.map(
+      (r) =>
+        `${r.id} | ${r.org} (${r.tier}, ${r.boards}) | ${r.payment_method} | ${r.contact} [${r.country}] ${r.created_at.slice(0, 10)}`,
+    );
+    await sendTelegramMessage(env, chatId, `📩 Recent Leads:\n${lines.join('\n')}`);
     return jsonResponse({ ok: true });
   }
 
@@ -993,6 +1111,14 @@ export async function handleRequest(
 
   if (request.method === 'POST' && path === '/api/event') {
     return handleSiteEvent(request, env, nowMs);
+  }
+
+  if (request.method === 'OPTIONS' && path === '/api/lead') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+
+  if (request.method === 'POST' && path === '/api/lead') {
+    return handleLeadRequest(request, env, nowMs);
   }
 
   if (request.method === 'POST' && path === '/api/heartbeat') {
