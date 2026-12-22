@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenNote — 1-Page Commercial Proposal for Schools &amp; IT Departments</title>
+    <link rel="icon" type="image/svg+xml" href="./opennote-mark.svg" />
+    <style>
+      :root {
+        --navy: #002b5b;
+        --emerald: #13794b;
+        --gold: #ffd600;
+        --ink: #0f172a;
+        --muted: #475569;
+        --line: #cbd5e1;
+        --bg: #f1f5f9;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+        line-height: 1.45;
+      }
+      .toolbar {
+        max-width: 820px;
+        margin: 16px auto 0;
+        padding: 0 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .tb-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .tb-btn {
+        border: 1.5px solid var(--line);
+        background: #fff;
+        color: var(--navy);
+        padding: 7px 12px;
+        border-radius: 10px;
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+        text-decoration: none;
+      }
+      .tb-btn.active {
+        background: var(--navy);
+        color: var(--gold);
+        border-color: var(--navy);
+      }
+      .tb-btn.print {
+        background: var(--emerald);
+        color: #fff;
+        border-color: var(--emerald);
+      }
+      .sheet {
+        max-width: 820px;
+        margin: 14px auto 32px;
+        background: #fff;
+        border-radius: 14px;
+        padding: 28px 34px;
+        box-shadow: 0 12px 36px rgba(0, 43, 91, 0.09);
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 2.5px solid var(--navy);
+        padding-bottom: 12px;
+        margin-bottom: 14px;
+        gap: 14px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+      }
+      .brand img {
+        width: 42px;
+        height: 42px;
+      }
+      .brand h1 {
+        margin: 0;
+        font-size: 22px;
+        color: var(--navy);
+        line-height: 1.15;
+      }
+      .brand small {
+        display: block;
+        color: var(--emerald);
+        font-weight: 700;
+        font-size: 12px;
+      }
+      .badge {
+        background: var(--navy);
+        color: var(--gold);
+        font-size: 11.5px;
+        font-weight: 800;
+        padding: 6px 11px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      .box {
+        border: 1.5px solid var(--line);
+        border-radius: 10px;
+        padding: 11px 14px;
+        font-size: 12.8px;
+      }
+      .box.good {
+        border-color: rgba(19, 121, 75, 0.45);
+        background: rgba(19, 121, 75, 0.05);
+      }
+      .box h2 {
+        margin: 0 0 6px;
+        font-size: 13.5px;
+        color: var(--navy);
+      }
+      .box ul {
+        margin: 0;
+        padding-left: 17px;
+      }
+      .box li {
+        margin-bottom: 3px;
+      }
+      h3.sec {
+        margin: 12px 0 6px;
+        font-size: 14px;
+        color: var(--navy);
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12.3px;
+        margin-bottom: 12px;
+      }
+      th,
+      td {
+        padding: 6px 9px;
+        border: 1px solid var(--line);
+        text-align: left;
+      }
+      th {
+        background: var(--navy);
+        color: #fff;
+        font-weight: 700;
+      }
+      th.hi {
+        background: var(--emerald);
+        color: var(--gold);
+      }
+      td.hi {
+        background: rgba(19, 121, 75, 0.08);
+        font-weight: 700;
+        color: #064e3b;
+      }
+      .pricing-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .tier {
+        border: 1.5px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 12.2px;
+      }
+      .tier.pop {
+        border-color: var(--emerald);
+        background: rgba(19, 121, 75, 0.05);
+      }
+      .tier .price {
+        font-size: 19px;
+        font-weight: 900;
+        color: var(--navy);
+        margin: 2px 0 4px;
+      }
+      .foot {
+        border-top: 1.5px solid var(--line);
+        padding-top: 10px;
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        font-size: 12px;
+        color: var(--muted);
+        flex-wrap: wrap;
+      }
+      .foot strong {
+        color: var(--navy);
+      }
+      @page {
+        size: A4;
+        margin: 10mm;
+      }
+      @media print {
+        .no-print {
+          display: none !important;
+        }
+        body {
+          background: #fff;
+        }
+        .sheet {
+          max-width: none;
+          margin: 0;
+          padding: 0;
+          box-shadow: none;
+          border-radius: 0;
+        }
+      }
+      @media (max-width: 680px) {
+        .two-col,
+        .pricing-row {
+          grid-template-columns: 1fr;
+        }
+        .sheet {
+          padding: 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar no-print">
+      <div class="tb-group">
+        <a class="tb-btn" href="./">← OpenNote</a>
+        <button type="button" class="tb-btn active" data-lang="en">English</button>
+        <button type="button" class="tb-btn" data-lang="kz">Қазақша</button>
+        <button type="button" class="tb-btn" data-lang="ru">Русский</button>
+      </div>
+      <div class="tb-group">
+        <a class="tb-btn" href="./#pricing" id="t-cta">📩 Request Invoice / Kaspi</a>
+        <button type="button" class="tb-btn print" onclick="window.print()" id="t-print">
+          🖨️ Print / Save PDF
+        </button>
+      </div>
+    </div>
+
+    <main class="sheet">
+      <header class="head">
+        <div class="brand">
+          <img src="./opennote-mark.svg" alt="OpenNote" />
+          <div>
+            <h1 id="p-title">OpenNote — Smartboard Software Proposal</h1>
+            <small id="p-sub">Ultra-Lightweight (2.37 MB) Note 5 &amp; SMART Notebook Replacement for Schools</small>
+          </div>
+        </div>
+        <span class="badge" id="p-badge">40-Day Free School Trial</span>
+      </header>
+
+      <div class="two-col">
+        <div class="box">
+          <h2 id="p-prob-h">The Classroom Problem</h2>
+          <ul id="p-prob-list">
+            <li>OEM suites (EasiNote 5 / Note 5, SMART Notebook) weigh 350–900 MB and lag on 4 GB RAM OPS boards.</li>
+            <li>4K smartboards suffer visible stylus lag and 10–20 sec startup delays during lessons.</li>
+            <li>Replacing OPS hardware costs $400–$700 per classroom.</li>
+          </ul>
+        </div>
+        <div class="box good">
+          <h2 id="p-sol-h">The OpenNote Solution</h2>
+          <ul id="p-sol-list">
+            <li><strong>2.37 MB Rust + DirectInk engine</strong> — launches in &lt;0.5s, leaves <strong>0 MB RAM</strong> on exit.</li>
+            <li>Zero-lag 4K writing, IR palm erase, 65° primary notebooks, and 1-click PDF lesson export.</li>
+            <li>Silent MSI / AD GPO / MeshCentral rollout across 50 boards in 10 minutes.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3 class="sec" id="p-cmp-h">Technical Comparison</h3>
+      <table>
+        <thead>
+          <tr>
+            <th id="c-feat">Metric</th>
+            <th class="hi">OpenNote (Rust)</th>
+            <th>EasiNote 5 / Note 5</th>
+            <th>SMART Notebook</th>
+          </tr>
+        </thead>
+        <tbody id="p-cmp-body">
+          <tr><td>Installer Size</td><td class="hi">2.37 MB (.exe / .msi)</td><td>350–900 MB</td><td>600 MB+</td></tr>
+          <tr><td>RAM After Closing</td><td class="hi">0 MB (zero background daemon)</td><td>150–400 MB</td><td>200–500 MB</td></tr>
+          <tr><td>4K Smartboard Latency</td><td class="hi">Instant DirectInk + Wet/Dry</td><td>Heavy lag on 4 GB OPS</td><td>Requires 8 GB+ RAM</td></tr>
+          <tr><td>Primary Notebooks &amp; PDF Overlay</td><td class="hi">65°/60° Cursive, Math, 1-Tap PDF</td><td>Limited</td><td>Paid Add-on</td></tr>
+          <tr><td>Privacy &amp; Offline Licensing</td><td class="hi">100% Offline ON1 Key, 0 PII</td><td>Cloud accounts</td><td>Cloud / per-seat</td></tr>
+        </tbody>
+      </table>
+
+      <h3 class="sec" id="p-price-h">Transparent School &amp; Network Licensing</h3>
+      <div class="pricing-row" id="p-tiers">
+        <div class="tier pop">
+          <strong>School Site (Most Popular)</strong>
+          <div class="price">$199 / year</div>
+          <div>Up to 50 smartboards (~$4/board/yr). 1 offline <code>policy.json</code> key, AD GPO/MSI rollout &amp; priority support.</div>
+        </div>
+        <div class="tier">
+          <strong>Network / Enterprise</strong>
+          <div class="price">$899 / year</div>
+          <div>Up to 250 smartboards across campuses. Central IT update control, offline LAN packages &amp; SLA.</div>
+        </div>
+        <div class="tier">
+          <strong>Hardware OEM / Dealers</strong>
+          <div class="price">$3–$8 / panel</div>
+          <div>Pre-installation on interactive flat panels &amp; OPS modules with custom default rulings.</div>
+        </div>
+      </div>
+
+      <div class="box" style="margin-bottom:12px;" id="p-it">
+        <strong>IT Deployment &amp; Procurement:</strong> Installs silently via <code>OpenNote-x64.msi</code>, <code>OpenNote-x64-setup.exe /S</code>, or <code>winget install Jauysh.OpenNote</code>. Compatible with Windows 10 / 11 and Windows 10 IoT Enterprise LTSC (x64). Payment via official invoice / bank transfer, Kaspi Pay (KZ), or international card / Apple Pay.
+      </div>
+
+      <footer class="foot">
+        <div><strong>Website &amp; Free 40-Day Trial:</strong> https://jauysh.github.io/opennote/</div>
+        <div><strong>Licensing &amp; Invoices:</strong> a.jauysh@gmail.com</div>
+      </footer>
+    </main>
+
+    <script>
+      const DATA = {
+        en: null,
+        kz: {
+          cta: '📩 Шот-фактура / Kaspi сұрау',
+          print: '🖨️ PDF сақтау / Басып шығару',
+          title: 'OpenNote — Смарт-тақталарға арналған коммерциялық ұсыныс',
+          sub: 'Мектептерге арналған Note 5 және SMART Notebook-тың 2.37 МБ жылдам баламасы',
+          badge: '40 күн тегін сынақ',
+          probH: 'Мектептегі басты мәселе',
+          prob: [
+            'Note 5 / EasiNote және SMART Notebook (350–900 МБ) 4 ГБ ОЗУ OPS-тақталарда қатып қалады.',
+            '4K экрандарда қалам кешігеді және сабақ алдында 10–20 секунд ашылады.',
+            'Әр сыныптың OPS компьютерін жаңарту $400–$700 шығын әкеледі.',
+          ],
+          solH: 'OpenNote шешімі (жаңа темір сатып алмай-ақ)',
+          sol: [
+            '<strong>2.37 МБ Rust + DirectInk қозғалтқышы</strong> — 0.5 секундта ашылады, жабылғанда <strong>0 МБ ОЗУ</strong>.',
+            '4K тақтада лезде жазу, алақанмен өшіру, бастауыш сыныптың 65°/60° дәптерлері, 1 кликпен PDF конспект.',
+            'AD GPO / MeshCentral / MSI арқылы 50 тақтаға 10 минутта автоматты орнату.',
+          ],
+          cmpH: 'Техникалық салыстыру',
+          cFeat: 'Көрсеткіш',
+          rows: [
+            ['Орнату файлының өлшемі', '2.37 МБ (.exe / .msi)', '350–900 МБ', '600 МБ+'],
+            ['Жабылғаннан кейінгі ОЗУ', '0 МБ (фондық процесс жоқ)', '150–400 МБ', '200–500 МБ'],
+            ['4K тақтадағы жылдамдық', 'Лезде DirectInk + Wet/Dry', '4 ГБ OPS-та қатты тежеледі', '8 ГБ+ ОЗУ талап етеді'],
+            ['Бастауыш дәптер және PDF', '65°/60° қиғаш, торкөз, 1 клик PDF', 'Шектеулі', 'Ақылы қосымша'],
+            ['Құпиялылық және лицензия', '100% офлайн ON1 кілт, 0 дербес дерек', 'Бұлттық аккаунт', 'Бұлттық / әр орынға'],
+          ],
+          priceH: 'Мектептер мен желілерге арналған ашық тарифтер',
+          tiers: [
+            ['School Site (Ең тиімді)', '$199 / жыл', '1 мектеп (50 тақтаға дейін ≈ $4/тақта). 1 офлайн policy.json кілті, AD GPO/MSI және басым қолдау.'],
+            ['Network / Enterprise', '$899 / жыл', 'Мектеп желісі мен компаниялар (250 тақтаға дейін). Орталықтандырылған IT саясаты, LAN жаңарту, SLA.'],
+            ['Hardware OEM / Дилерлер', '$3–$8 / панель', 'Интерактивті панель мен OPS-ке зауыттық орнату және жеке баптау.'],
+          ],
+          it: '<strong>IT орнату және төлем:</strong> <code>OpenNote-x64.msi</code>, <code>OpenNote-x64-setup.exe /S</code> немесе <code>winget install Jauysh.OpenNote</code> арқылы тыныш орнатылады (Windows 10/11 &amp; IoT LTSC x64). Төлем: ресми шот-фактура (безнал, ЖК/ЖШС, ЭСФ/АВР), Kaspi Pay / QR немесе халықаралық карта.',
+        },
+        ru: {
+          cta: '📩 Запросить счёт / Kaspi',
+          print: '🖨️ Сохранить PDF / Печать',
+          title: 'OpenNote — Коммерческое предложение для школ и IT-отделов',
+          sub: 'Сверхлёгкая (2.37 МБ) замена Note 5 и SMART Notebook для интерактивных досок',
+          badge: '40 дней бесплатно для школ',
+          probH: 'Проблема в классах',
+          prob: [
+            'Программы Note 5 / EasiNote и SMART Notebook (350–900 МБ) зависают на OPS-панелях с 4 ГБ ОЗУ.',
+            'На 4K-досках перо отстаёт от руки, а запуск программы занимает 10–20 секунд.',
+            'Покупка новых OPS-модулей обходится школе в $400–$700 на каждый кабинет.',
+          ],
+          solH: 'Решение OpenNote (без замены железа)',
+          sol: [
+            '<strong>2.37 МБ движок Rust + DirectInk</strong> — запуск за 0.5 сек, <strong>0 МБ ОЗУ</strong> после закрытия.',
+            'Мгновенное письмо на 4K, стирание ладонью, прописи 65°/60° для 1–4 классов, экспорт конспекта в PDF за 1 клик.',
+            'Тихое развёртывание через AD GPO / MeshCentral / MSI на 50 досок за 10 минут.',
+          ],
+          cmpH: 'Техническое сравнение',
+          cFeat: 'Параметр',
+          rows: [
+            ['Размер установщика', '2.37 МБ (.exe / .msi)', '350–900 МБ', '600 МБ+'],
+            ['Память после закрытия', '0 МБ (нет фоновых служб)', '150–400 МБ', '200–500 МБ'],
+            ['Отклик пера на 4K', 'Мгновенный DirectInk + Wet/Dry', 'Сильные лаги на 4 ГБ', 'Требует 8 ГБ+ ОЗУ'],
+            ['Прописи и запись поверх PDF', '65°/60°, крупная клетка, PDF в 1 клик', 'Ограничено', 'Платный модуль'],
+            ['Безопасность и лицензия', '100% офлайн-ключ ON1, 0 ПДн', 'Облачные аккаунты', 'Облако / за место'],
+          ],
+          priceH: 'Прозрачные тарифы для школ и сетей',
+          tiers: [
+            ['School Site (Популярный)', '$199 / год', '1 школа (до 50 досок ≈ $4/доска в год). 1 офлайн-ключ policy.json, AD GPO/MSI и приоритетная поддержка.'],
+            ['Network / Enterprise', '$899 / год', 'Сеть школ или компания (до 250 досок). Центральная IT-политика, LAN-обновления и SLA.'],
+            ['Hardware OEM / Дилеры', '$3–$8 / панель', 'Предустановка на интерактивные панели и OPS-модули с настройкой под заказчика.'],
+          ],
+          it: '<strong>IT-установка и оплата:</strong> Тихая установка через <code>OpenNote-x64.msi</code>, <code>OpenNote-x64-setup.exe /S</code> или <code>winget install Jauysh.OpenNote</code> (Windows 10/11 и IoT LTSC x64). Оплата по официальному счёту (безнал, закрывающие документы), Kaspi Pay или международной картой.',
+        },
+      };
+
+      const defaultEn = {
+        cta: document.getElementById('t-cta').textContent,
+        print: document.getElementById('t-print').textContent,
+        title: document.getElementById('p-title').textContent,
+        sub: document.getElementById('p-sub').textContent,
+        badge: document.getElementById('p-badge').textContent,
+        probH: document.getElementById('p-prob-h').textContent,
+        probHtml: document.getElementById('p-prob-list').innerHTML,
+        solH: document.getElementById('p-sol-h').textContent,
+        solHtml: document.getElementById('p-sol-list').innerHTML,
+        cmpH: document.getElementById('p-cmp-h').textContent,
+        cFeat: document.getElementById('c-feat').textContent,
+        cmpHtml: document.getElementById('p-cmp-body').innerHTML,
+        priceH: document.getElementById('p-price-h').textContent,
+        tiersHtml: document.getElementById('p-tiers').innerHTML,
+        itHtml: document.getElementById('p-it').innerHTML,
+      };
+
+      function setLang(lang) {
+        document.querySelectorAll('.tb-btn[data-lang]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.lang === lang);
+        });
+        if (!DATA[lang]) {
+          document.getElementById('t-cta').textContent = defaultEn.cta;
+          document.getElementById('t-print').textContent = defaultEn.print;
+          document.getElementById('p-title').textContent = defaultEn.title;
+          document.getElementById('p-sub').textContent = defaultEn.sub;
+          document.getElementById('p-badge').textContent = defaultEn.badge;
+          document.getElementById('p-prob-h').textContent = defaultEn.probH;
+          document.getElementById('p-prob-list').innerHTML = defaultEn.probHtml;
+          document.getElementById('p-sol-h').textContent = defaultEn.solH;
+          document.getElementById('p-sol-list').innerHTML = defaultEn.solHtml;
+          document.getElementById('p-cmp-h').textContent = defaultEn.cmpH;
+          document.getElementById('c-feat').textContent = defaultEn.cFeat;
+          document.getElementById('p-cmp-body').innerHTML = defaultEn.cmpHtml;
+          document.getElementById('p-price-h').textContent = defaultEn.priceH;
+          document.getElementById('p-tiers').innerHTML = defaultEn.tiersHtml;
+          document.getElementById('p-it').innerHTML = defaultEn.itHtml;
+          return;
+        }
+        const d = DATA[lang];
+        document.getElementById('t-cta').textContent = d.cta;
+        document.getElementById('t-print').textContent = d.print;
+        document.getElementById('p-title').textContent = d.title;
+        document.getElementById('p-sub').textContent = d.sub;
+        document.getElementById('p-badge').textContent = d.badge;
+        document.getElementById('p-prob-h').textContent = d.probH;
+        document.getElementById('p-prob-list').innerHTML = d.prob.map((x) => `<li>${x}</li>`).join('');
+        document.getElementById('p-sol-h').textContent = d.solH;
+        document.getElementById('p-sol-list').innerHTML = d.sol.map((x) => `<li>${x}</li>`).join('');
+        document.getElementById('p-cmp-h').textContent = d.cmpH;
+        document.getElementById('c-feat').textContent = d.cFeat;
+        document.getElementById('p-cmp-body').innerHTML = d.rows
+          .map((r) => `<tr><td>${r[0]}</td><td class="hi">${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`)
+          .join('');
+        document.getElementById('p-price-h').textContent = d.priceH;
+        document.getElementById('p-tiers').innerHTML = d.tiers
+          .map((t, i) => `<div class="tier${i === 0 ? ' pop' : ''}"><strong>${t[0]}</strong><div class="price">${t[1]}</div><div>${t[2]}</div></div>`)
+          .join('');
+        document.getElementById('p-it').innerHTML = d.it;
+      }
+
+      document.querySelectorAll('.tb-btn[data-lang]').forEach((b) => {
+        b.addEventListener('click', () => setLang(b.dataset.lang));
+      });
+      const urlLang = new URLSearchParams(location.search).get('lang');
+      if (urlLang && (urlLang === 'kz' || urlLang === 'ru')) setLang(urlLang);
+    </script>
+  </body>
+</html>

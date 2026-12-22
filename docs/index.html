@@ -523,6 +523,103 @@
         opacity: 0;
         pointer-events: none;
       }
+      .demo-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 12px;
+        color: #a7f3d0;
+        margin-bottom: 10px;
+        font-weight: 700;
+      }
+      .demo-tabs {
+        display: flex;
+        gap: 4px;
+      }
+      .demo-tab {
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: rgba(255, 255, 255, 0.08);
+        color: #e2e8f0;
+        padding: 3px 8px;
+        border-radius: 7px;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .demo-tab.active {
+        background: var(--gold);
+        color: var(--navy-deep);
+        border-color: var(--gold);
+      }
+      .demo-canvas-wrap {
+        position: relative;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        height: 245px;
+        background: #12402b;
+      }
+      #live-demo-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      .demo-dock-btn {
+        border: none;
+        background: transparent;
+        color: #e2e8f0;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 4px 8px;
+        border-radius: 8px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .demo-dock-btn.active {
+        background: rgba(255, 214, 0, 0.22);
+        color: var(--gold);
+      }
+      .demo-dock-btn:hover {
+        background: rgba(255, 255, 255, 0.12);
+      }
+      .demo-color-btn {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.55);
+        cursor: pointer;
+        padding: 0;
+      }
+      .demo-color-btn.active {
+        transform: scale(1.2);
+        border-color: var(--gold);
+        box-shadow: 0 0 0 2px rgba(255, 214, 0, 0.35);
+      }
+      .proposal-banner {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 6px;
+        padding: 9px 14px;
+        border-radius: 12px;
+        background: rgba(0, 43, 91, 0.07);
+        border: 1.5px solid var(--ice);
+        color: var(--navy);
+        font-weight: 800;
+        font-size: 13.5px;
+        text-decoration: none;
+      }
+      .proposal-banner:hover {
+        background: rgba(19, 121, 75, 0.12);
+        border-color: var(--emerald);
+      }
     </style>
   </head>
   <body>
@@ -570,29 +667,34 @@
           </div>
         </div>
 
-        <div class="board-preview" aria-label="OpenNote Smartboard Preview">
-          <div style="display:flex;justify-content:space-between;font-size:12px;color:#a7f3d0;margin-bottom:10px;font-weight:700;">
+        <div class="board-preview" aria-label="Try OpenNote Live Smartboard Demo">
+          <div class="demo-head">
             <span>OpenNote v1.2.0 • 60 FPS</span>
-            <span>🖐️ Palm Erase Ready</span>
+            <div class="demo-tabs" role="tablist" aria-label="Board ruling">
+              <button type="button" class="demo-tab active" data-board="chalk">Chalkboard</button>
+              <button type="button" class="demo-tab" data-board="cursive">65° Cursive</button>
+              <button type="button" class="demo-tab" data-board="math">Math Grid</button>
+            </div>
           </div>
-          <div class="board-lines">
-            <p class="formula">∫ (2x + 3) dx = <span>x² + 3x + C</span></p>
-            <p style="margin:0;color:#d1fae5;font-size:14px;">
-              ✓ 0px Cursor ↔ Pen lock over Chrome, Adobe PDF &amp; PowerPoint
-            </p>
+          <div class="demo-canvas-wrap">
+            <canvas id="live-demo-canvas"></canvas>
           </div>
-          <div class="mock-dock">
-            <span>⋮⋮ Cursor</span>
-            <span>✏️ Pen</span>
-            <span class="dots">
-              <i class="dot" style="background:#ef4444"></i>
-              <i class="dot" style="background:#ffd600"></i>
-              <i class="dot" style="background:#38bdf8"></i>
-              <i class="dot" style="background:#4ade80"></i>
-            </span>
-            <span>🧽 Eraser</span>
-            <span style="color:#ffd600;">📸 +Page (3)</span>
-            <span style="background:#ffd600;color:#001b3a;padding:2px 7px;border-radius:6px;">📄 PDF</span>
+          <div class="mock-dock" style="margin-top:10px;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+            <div style="display:flex;align-items:center;gap:4px;">
+              <button type="button" class="demo-dock-btn active" id="demo-pen">✏️ Pen</button>
+              <button type="button" class="demo-dock-btn" id="demo-eraser">🧽 Eraser</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" class="demo-color-btn active" data-col="auto" style="background:#ffffff;" title="Chalk / Ink"></button>
+              <button type="button" class="demo-color-btn" data-col="#ffd600" style="background:#ffd600;" title="Yellow"></button>
+              <button type="button" class="demo-color-btn" data-col="#ef4444" style="background:#ef4444;" title="Red"></button>
+              <button type="button" class="demo-color-btn" data-col="#38bdf8" style="background:#38bdf8;" title="Cyan"></button>
+              <button type="button" class="demo-color-btn" data-col="#4ade80" style="background:#4ade80;" title="Green"></button>
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <button type="button" class="demo-dock-btn" id="demo-undo" title="Undo">↩️</button>
+              <button type="button" class="demo-dock-btn" id="demo-clear" title="Clear">🗑️</button>
+            </div>
           </div>
         </div>
       </div>
@@ -707,6 +809,9 @@
         <p style="color:var(--muted);margin-top:0;">
           100% offline cryptographic license keys (<code>ON1.</code>) — zero cloud accounts, zero telemetry, 40-day uninterrupted evaluation for organizations, and official invoices / bank transfer available.
         </p>
+        <a class="proposal-banner" id="proposal-link" href="./proposal.html">
+          📄 1-Page School Proposal for Principals (Print / Save PDF) →
+        </a>
         <div class="pricing-grid">
           <div class="price-card">
             <div>
@@ -930,8 +1035,185 @@ Remove-Item $exe -Force -ErrorAction SilentlyContinue</code></pre>
           document.getElementById('h-lead').textContent = c.lead;
           document.getElementById('h-dl').textContent = c.dl;
           document.getElementById('h-meta').textContent = c.meta;
+          const propEl = document.getElementById('proposal-link');
+          if (propEl) {
+            const l = btn.dataset.l;
+            propEl.href = l === 'kz' || l === 'ru' ? './proposal.html?lang=' + l : './proposal.html';
+          }
         });
       });
+      // Live interactive HTML5 Canvas smartboard demo
+      (function () {
+        const canvas = document.getElementById('live-demo-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        let board = 'chalk';
+        let tool = 'pen';
+        let color = 'auto';
+        let drawing = false;
+        let activeStroke = null;
+        const strokes = [];
+
+        const resize = () => {
+          const rect = canvas.parentElement.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.max(1, Math.round(rect.width * dpr));
+          canvas.height = Math.max(1, Math.round(rect.height * dpr));
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          redraw();
+        };
+
+        const resolveColor = (c) => {
+          if (c !== 'auto') return c;
+          return board === 'chalk' ? '#ffffff' : '#0f172a';
+        };
+
+        const drawBackground = (w, h) => {
+          if (board === 'chalk') {
+            ctx.fillStyle = '#12402b';
+            ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = 'rgba(255,255,255,0.08)';
+            for (let y = 24; y < h; y += 28) {
+              for (let x = 24; x < w; x += 28) {
+                ctx.fillRect(x, y, 1.5, 1.5);
+              }
+            }
+          } else if (board === 'cursive') {
+            ctx.fillStyle = '#fffdf7';
+            ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = 'rgba(59,130,246,0.28)';
+            ctx.lineWidth = 1;
+            const band = 44;
+            for (let y = 32; y < h; y += band) {
+              ctx.beginPath();
+              ctx.moveTo(0, y); ctx.lineTo(w, y);
+              ctx.moveTo(0, y + 16); ctx.lineTo(w, y + 16);
+              ctx.stroke();
+            }
+            ctx.strokeStyle = 'rgba(59,130,246,0.22)';
+            const dx = h / Math.tan((65 * Math.PI) / 180);
+            for (let x = -h; x < w + h; x += 32) {
+              ctx.beginPath();
+              ctx.moveTo(x + dx, 0);
+              ctx.lineTo(x, h);
+              ctx.stroke();
+            }
+            ctx.strokeStyle = 'rgba(239,68,68,0.55)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(46, 0); ctx.lineTo(46, h);
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = 'rgba(148,163,184,0.35)';
+            ctx.lineWidth = 1;
+            for (let x = 0; x < w; x += 24) {
+              ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+            }
+            for (let y = 0; y < h; y += 24) {
+              ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+            }
+            ctx.strokeStyle = 'rgba(239,68,68,0.55)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(48, 0); ctx.lineTo(48, h); ctx.stroke();
+          }
+        };
+
+        const drawStroke = (s) => {
+          if (s.pts.length < 2) return;
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = s.width;
+          ctx.strokeStyle = s.eraser
+            ? board === 'chalk' ? '#12402b' : board === 'cursive' ? '#fffdf7' : '#ffffff'
+            : resolveColor(s.color);
+          ctx.beginPath();
+          ctx.moveTo(s.pts[0].x, s.pts[0].y);
+          for (let i = 1; i < s.pts.length - 1; i++) {
+            const mx = (s.pts[i].x + s.pts[i + 1].x) * 0.5;
+            const my = (s.pts[i].y + s.pts[i + 1].y) * 0.5;
+            ctx.quadraticCurveTo(s.pts[i].x, s.pts[i].y, mx, my);
+          }
+          const last = s.pts[s.pts.length - 1];
+          ctx.lineTo(last.x, last.y);
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        const redraw = () => {
+          const rect = canvas.parentElement.getBoundingClientRect();
+          drawBackground(rect.width, rect.height);
+          if (strokes.length === 0) {
+            ctx.save();
+            ctx.fillStyle = board === 'chalk' ? 'rgba(255,255,255,0.72)' : 'rgba(15,23,42,0.55)';
+            ctx.font = '700 18px system-ui, sans-serif';
+            ctx.fillText(board === 'cursive' ? 'Aa  Bb  Cc  — Try writing here ✏️' : '∫ (2x + 3) dx = x² + 3x + C', 20, 44);
+            ctx.font = '600 13px system-ui, sans-serif';
+            ctx.fillStyle = board === 'chalk' ? 'rgba(167,243,208,0.85)' : 'rgba(19,121,75,0.85)';
+            ctx.fillText('Draw live with mouse, touch, or stylus — switch rulings above ↑', 20, 72);
+            ctx.restore();
+          }
+          for (const s of strokes) drawStroke(s);
+        };
+
+        const getPt = (e) => {
+          const r = canvas.getBoundingClientRect();
+          return { x: e.clientX - r.left, y: e.clientY - r.top };
+        };
+
+        canvas.addEventListener('pointerdown', (e) => {
+          canvas.setPointerCapture(e.pointerId);
+          drawing = true;
+          const p = getPt(e);
+          activeStroke = {
+            pts: [p, { x: p.x + 0.1, y: p.y + 0.1 }],
+            color,
+            eraser: tool === 'eraser',
+            width: tool === 'eraser' ? 18 : 3.2,
+          };
+          strokes.push(activeStroke);
+          redraw();
+        });
+        canvas.addEventListener('pointermove', (e) => {
+          if (!drawing || !activeStroke) return;
+          activeStroke.pts.push(getPt(e));
+          redraw();
+        });
+        const stopDraw = () => { drawing = false; activeStroke = null; };
+        canvas.addEventListener('pointerup', stopDraw);
+        canvas.addEventListener('pointercancel', stopDraw);
+
+        document.querySelectorAll('.demo-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            board = btn.dataset.board || 'chalk';
+            document.querySelectorAll('.demo-tab').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            const autoDot = document.querySelector('.demo-color-btn[data-col="auto"]');
+            if (autoDot) autoDot.style.background = board === 'chalk' ? '#ffffff' : '#0f172a';
+            redraw();
+          });
+        });
+        const penBtn = document.getElementById('demo-pen');
+        const erBtn = document.getElementById('demo-eraser');
+        penBtn.addEventListener('click', () => { tool = 'pen'; penBtn.classList.add('active'); erBtn.classList.remove('active'); });
+        erBtn.addEventListener('click', () => { tool = 'eraser'; erBtn.classList.add('active'); penBtn.classList.remove('active'); });
+        document.querySelectorAll('.demo-color-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            color = btn.dataset.col || 'auto';
+            tool = 'pen';
+            penBtn.classList.add('active');
+            erBtn.classList.remove('active');
+            document.querySelectorAll('.demo-color-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+          });
+        });
+        document.getElementById('demo-undo').addEventListener('click', () => { strokes.pop(); redraw(); });
+        document.getElementById('demo-clear').addEventListener('click', () => { strokes.length = 0; redraw(); });
+        window.addEventListener('resize', resize);
+        resize();
+      })();
       // Auto-sync displayed release badge with GitHub's live latest release tag
       fetch('https://api.github.com/repos/Jauysh/opennote/releases/latest')
         .then((r) => (r.ok ? r.json() : null))
