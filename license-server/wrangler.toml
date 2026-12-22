@@ -1,0 +1,11 @@
+name = "opennote-license-server"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+# Uncomment and replace database_id after running:
+#   npx wrangler d1 create opennote-licenses
+#
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "opennote-licenses"
+# database_id = "REPLACE_WITH_D1_DATABASE_ID"

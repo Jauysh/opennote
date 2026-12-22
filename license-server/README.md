@@ -1,0 +1,59 @@
+# OpenNote License Server (Cloudflare Workers + D1 + Telegram Admin Bot)
+
+Zero-cost (`$0/month` on Cloudflare Free Tier) licensing backend for **OpenNote**:
+- **Weekly anonymous board seat counter** (`POST /api/heartbeat`, rolling 45-day active window, 30-day offline grace on smartboards, Lifetime & `offlineOnly` keys never phone home).
+- **Private Telegram Admin Bot** (`POST /telegram/<secret>`) to `/issue`, `/stats`, `/revoke`, `/unrevoke`, and `/extend` signed `ON1.` keys right from your phone.
+- **24/7 Automated Payment Webhooks** for **LemonSqueezy** (`POST /webhook/lemonsqueezy`) and **Paddle** (`POST /webhook/paddle`) with automatic email delivery via **Resend**.
+
+---
+
+## 5-Minute Deployment Checklist
+
+### 1. Create the D1 SQLite Database
+```bash
+cd license-server
+npx wrangler login
+npx wrangler d1 create opennote-licenses
+```
+Copy the returned `database_id` into `license-server/wrangler.toml` (uncomment the `[[d1_databases]]` block), then apply the schema:
+```bash
+npx wrangler d1 execute opennote-licenses --remote --file=./schema.sql
+```
+
+### 2. Upload Encrypted Secrets (Never Commit These!)
+```bash
+# 1. Your existing ECDSA P-256 private signing key
+npx wrangler secret put LICENSE_PRIVATE_PEM < ~/.config/opennote-licensing/private.pem
+
+# 2. Telegram Admin Bot (create bot via @BotFather, get your numeric chat ID via @userinfobot)
+npx wrangler secret put TELEGRAM_BOT_TOKEN
+npx wrangler secret put TELEGRAM_ADMIN_CHAT_ID
+npx wrangler secret put TELEGRAM_WEBHOOK_SECRET   # any random 32-char secret string
+
+# 3. Optional: Automatic Email Delivery (https://resend.com — 3,000 emails/mo free)
+npx wrangler secret put RESEND_API_KEY
+npx wrangler secret put RESEND_FROM_EMAIL         # e.g. OpenNote <licensing@yourdomain.com>
+
+# 4. Optional: Automated Payment Webhooks
+npx wrangler secret put LEMONSQUEEZY_WEBHOOK_SECRET
+npx wrangler secret put PADDLE_WEBHOOK_SECRET
+```
+
+### 3. Deploy Worker
+```bash
+npx wrangler deploy
+```
+Note the live URL, e.g. `https://opennote-license-server.<your-subdomain>.workers.dev`.
+
+### 4. Connect Telegram Bot Webhook
+```bash
+curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=https://<WORKER_URL>/telegram/<TELEGRAM_WEBHOOK_SECRET>&secret_token=<TELEGRAM_WEBHOOK_SECRET>"
+```
+Test by messaging your bot `/help` or `/issue "Test School" school 50 2027-12-31`.
+
+### 5. Connect Future OpenNote Releases (GitHub Repository Variable)
+In GitHub → **Settings → Secrets and variables → Actions → Variables → New repository variable**:
+- **Name:** `VITE_LICENSE_SERVER_URL`
+- **Value:** `https://opennote-license-server.<your-subdomain>.workers.dev`
+
+Every future `vX.Y.Z` Windows build will automatically include your server URL without exposing it in public source code.

@@ -63,6 +63,7 @@ pub struct FleetPolicy {
     pub default_lang: Option<String>,
     pub organization_name: Option<String>,
     pub license_key: Option<String>,
+    pub license_server_url: Option<String>,
     pub default_theme: Option<String>,
     pub disable_auto_update: Option<bool>,
     pub disable_palm_erase: Option<bool>,
@@ -74,6 +75,24 @@ pub struct DeploymentContext {
     pub domain_name: Option<String>,
     pub has_fleet_policy: bool,
     pub first_seen_epoch_ms: u64,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineLicenseCheckResult {
+    pub status: String,
+    pub active_boards: Option<u32>,
+    pub max_boards: Option<u32>,
+    pub reason: Option<String>,
+    pub offline_grace: bool,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CachedOnlineLicenseCheck {
+    token_hash: String,
+    checked_at_ms: u64,
+    result: OnlineLicenseCheckResult,
 }
 
 fn parse_semver_tuple(v: &str) -> (u32, u32, u32) {
@@ -1149,6 +1168,163 @@ fn read_or_init_first_seen_ms(app: &AppHandle) -> u64 {
     now_ms
 }
 
+fn sha256_hex(input: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(input.as_bytes());
+    let digest = hasher.finalize();
+    let mut out = String::with_capacity(64);
+    for b in digest {
+        use std::fmt::Write as _;
+        let _ = write!(&mut out, "{:02x}", b);
+    }
+    out
+}
+
+fn compute_anonymous_board_hash(app: &AppHandle) -> String {
+    let first_seen = read_or_init_first_seen_ms(app);
+    let host = std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .unwrap_or_default();
+    let domain = detect_dns_domain_name().unwrap_or_default();
+    let salt = if let Ok(dir) = app.path().app_local_data_dir() {
+        let _ = fs::create_dir_all(&dir);
+        let salt_path = dir.join("board_id.txt");
+        if let Ok(existing) = fs::read_to_string(&salt_path) {
+            let trimmed = existing.trim().to_string();
+            if !trimmed.is_empty() {
+                trimmed
+            } else {
+                let created = format!("{}-{}", first_seen, std::process::id());
+                let _ = fs::write(&salt_path, &created);
+                created
+            }
+        } else {
+            let created = format!("{}-{}", first_seen, std::process::id());
+            let _ = fs::write(&salt_path, &created);
+            created
+        }
+    } else {
+        first_seen.to_string()
+    };
+    sha256_hex(&format!("opennote-board-v1|{host}|{domain}|{salt}"))
+}
+
+#[tauri::command]
+async fn check_license_online(
+    app: AppHandle,
+    server_url: String,
+    token: String,
+) -> Result<OnlineLicenseCheckResult, String> {
+    let clean_url = server_url.trim().trim_end_matches('/').to_string();
+    if !(clean_url.starts_with("https://")
+        || clean_url.starts_with("http://127.0.0.1")
+        || clean_url.starts_with("http://localhost"))
+    {
+        return Err("Invalid license server URL".into());
+    }
+
+    tauri::async_runtime::spawn_blocking(move || {
+        const SEVEN_DAYS_MS: u64 = 7 * 86_400_000;
+        const THIRTY_DAYS_MS: u64 = 30 * 86_400_000;
+
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        let token_hash = sha256_hex(&token);
+        let cache_path = app
+            .path()
+            .app_local_data_dir()
+            .ok()
+            .map(|d| d.join("license_online_cache.json"));
+
+        let cached_opt = cache_path
+            .as_ref()
+            .and_then(|p| fs::read_to_string(p).ok())
+            .and_then(|raw| serde_json::from_str::<CachedOnlineLicenseCheck>(&raw).ok())
+            .filter(|c| c.token_hash == token_hash);
+
+        if let Some(ref cached) = cached_opt {
+            if cached.result.status == "ok"
+                && now_ms.saturating_sub(cached.checked_at_ms) < SEVEN_DAYS_MS
+            {
+                return Ok(cached.result.clone());
+            }
+        }
+
+        let board_hash = compute_anonymous_board_hash(&app);
+        let endpoint = format!("{clean_url}/api/heartbeat");
+        let agent = ureq::AgentBuilder::new()
+            .timeout(Duration::from_secs(5))
+            .build();
+
+        let resp = agent
+            .post(&endpoint)
+            .set("User-Agent", "OpenNote-Desktop")
+            .send_json(serde_json::json!({
+                "token": token,
+                "boardHash": board_hash,
+                "appVersion": env!("CARGO_PKG_VERSION"),
+            }));
+
+        match resp {
+            Ok(r) => {
+                if let Ok(json) = r.into_json::<serde_json::Value>() {
+                    let status = json["status"].as_str().unwrap_or("ok").to_string();
+                    let active_boards = json["activeBoards"].as_u64().map(|v| v as u32);
+                    let max_boards = json["maxBoards"].as_u64().map(|v| v as u32);
+                    let reason = json["reason"].as_str().map(|s| s.to_string());
+                    let result = OnlineLicenseCheckResult {
+                        status,
+                        active_boards,
+                        max_boards,
+                        reason,
+                        offline_grace: false,
+                    };
+                    if let Some(ref p) = cache_path {
+                        if let Some(parent) = p.parent() {
+                            let _ = fs::create_dir_all(parent);
+                        }
+                        let entry = CachedOnlineLicenseCheck {
+                            token_hash,
+                            checked_at_ms: now_ms,
+                            result: result.clone(),
+                        };
+                        if let Ok(serialized) = serde_json::to_string(&entry) {
+                            let tmp = p.with_extension("tmp");
+                            if fs::write(&tmp, serialized.as_bytes()).is_ok() {
+                                let _ = fs::rename(&tmp, p);
+                            }
+                        }
+                    }
+                    return Ok(result);
+                }
+            }
+            Err(_) => {
+                // Offline classroom fallback: respect 30-day cached grace window
+            }
+        }
+
+        if let Some(cached) = cached_opt {
+            if now_ms.saturating_sub(cached.checked_at_ms) < THIRTY_DAYS_MS {
+                let mut res = cached.result;
+                res.offline_grace = true;
+                return Ok(res);
+            }
+        }
+
+        Ok(OnlineLicenseCheckResult {
+            status: "offline".to_string(),
+            active_boards: None,
+            max_boards: None,
+            reason: None,
+            offline_grace: true,
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 async fn get_deployment_context(app: AppHandle) -> Result<DeploymentContext, String> {
     tauri::async_runtime::spawn_blocking(move || DeploymentContext {
@@ -1427,6 +1603,7 @@ pub fn run() {
             load_binary_asset,
             load_fleet_policy,
             get_deployment_context,
+            check_license_online,
             save_autosave,
             load_autosave,
             save_pdf_and_open_classroom,

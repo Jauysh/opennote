@@ -106,6 +106,8 @@ export interface TranslationSet {
   licenseInvalidKey: string;
   licenseKeyPlaceholder: string;
   licenseActivated: string;
+  licenseRevoked: string;
+  licenseOverLimit: string;
 }
 
 export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
@@ -215,6 +217,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     licenseInvalidKey: 'Cheie de licență invalidă!',
     licenseKeyPlaceholder: 'Introduceți cheia ON1....',
     licenseActivated: 'Licență activată:',
+    licenseRevoked: 'Licență revocată',
+    licenseOverLimit: 'Limită depășită ({a}/{m} table)',
   },
   ru: {
     menu: 'Меню',
@@ -322,6 +326,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     licenseInvalidKey: 'Недействительный ключ лицензии!',
     licenseKeyPlaceholder: 'Введите ключ ON1....',
     licenseActivated: 'Лицензия активирована:',
+    licenseRevoked: 'Лицензия отозвана',
+    licenseOverLimit: 'Превышен лимит ({a}/{m} досок)',
   },
   en: {
     menu: 'Menu',
@@ -429,6 +435,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     licenseInvalidKey: 'Invalid license key!',
     licenseKeyPlaceholder: 'Paste ON1.... license key',
     licenseActivated: 'License activated:',
+    licenseRevoked: 'License revoked',
+    licenseOverLimit: 'Board limit exceeded ({a}/{m})',
   },
   tr: {
     menu: 'Menü',
@@ -536,6 +544,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     licenseInvalidKey: 'Geçersiz lisans anahtarı!',
     licenseKeyPlaceholder: 'ON1.... lisans anahtarını girin',
     licenseActivated: 'Lisans etkinleştirildi:',
+    licenseRevoked: 'Lisans iptal edildi',
+    licenseOverLimit: 'Tahta limiti aşıldı ({a}/{m})',
   },
 };
 

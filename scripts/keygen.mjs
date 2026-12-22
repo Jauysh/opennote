@@ -140,6 +140,7 @@ function cmdIssue(flags) {
     maxBoards: boardsRaw,
     issuedAt: new Date().toISOString().slice(0, 10),
     expiresAt,
+    ...(flags.offline ? { offlineOnly: true } : {}),
   };
 
   const privatePem = fs.readFileSync(keyPath, 'utf8');
@@ -222,7 +223,7 @@ if (cmd === 'init') {
 
 Commands:
   node scripts/keygen.mjs init [--out <path>] [--force]
-  node scripts/keygen.mjs issue --org "<Name>" --tier <school|network|oem> [--boards <N>] [--expires <YYYY-MM-DD|lifetime>] [--id <ID>]
+  node scripts/keygen.mjs issue --org "<Name>" --tier <school|network|oem> [--boards <N>] [--expires <YYYY-MM-DD|lifetime>] [--id <ID>] [--offline]
   node scripts/keygen.mjs verify <ON1.token> [--key <path> | --jwk <json>]`);
   process.exit(cmd ? 1 : 0);
 }

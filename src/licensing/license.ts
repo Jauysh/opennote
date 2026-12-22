@@ -8,6 +8,7 @@ export interface LicensePayload {
   maxBoards: number;
   issuedAt: string;
   expiresAt: string | null;
+  offlineOnly?: boolean;
 }
 
 export interface DeploymentContext {
@@ -16,12 +17,21 @@ export interface DeploymentContext {
   firstSeenEpochMs: number;
 }
 
+export interface OnlineLicenseCheckResult {
+  status: 'ok' | 'over_limit' | 'revoked' | 'offline';
+  activeBoards?: number | null;
+  maxBoards?: number | null;
+  reason?: string | null;
+  offlineGrace?: boolean;
+}
+
 export type LicenseStatusKind =
   | 'licensed'
   | 'personal-free'
   | 'org-evaluation'
   | 'org-evaluation-expired'
-  | 'expired-license';
+  | 'expired-license'
+  | 'revoked-license';
 
 export interface LicenseEvaluationState {
   kind: LicenseStatusKind;
@@ -31,7 +41,13 @@ export interface LicenseEvaluationState {
   evalDaysRemaining: number;
   isEnterpriseUnlocked: boolean;
   showPdfEvalFooter: boolean;
+  onlineStatus?: OnlineLicenseCheckResult | null;
 }
+
+export const DEFAULT_LICENSE_SERVER_URL = (
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+    ?.VITE_LICENSE_SERVER_URL || ''
+).trim();
 
 export const EVAL_WINDOW_DAYS = 40;
 
@@ -121,7 +137,7 @@ export async function verifyLicenseKey(
       return null;
     }
 
-    return {
+    const result: LicensePayload = {
       v: 1,
       id: decoded.id.trim(),
       org: decoded.org.trim(),
@@ -130,6 +146,10 @@ export async function verifyLicenseKey(
       issuedAt: decoded.issuedAt,
       expiresAt: decoded.expiresAt,
     };
+    if (decoded.offlineOnly === true) {
+      result.offlineOnly = true;
+    }
+    return result;
   } catch {
     return null;
   }
@@ -142,11 +162,24 @@ export function isLicenseExpired(payload: LicensePayload, nowMs = Date.now()): b
   return endOfDayMs < nowMs;
 }
 
+export function shouldRunOnlineHeartbeat(
+  state: LicenseEvaluationState,
+  serverUrl: string,
+): boolean {
+  if (!serverUrl.trim()) return false;
+  if (state.kind !== 'licensed' && state.kind !== 'revoked-license') return false;
+  if (!state.payload) return false;
+  if (state.payload.expiresAt === null) return false;
+  if (state.payload.offlineOnly) return false;
+  return true;
+}
+
 export async function evaluateLicenseState(options: {
   licenseKey: string | null;
   context: DeploymentContext;
   nowMs?: number;
   publicJwk?: JsonWebKey;
+  onlineStatus?: OnlineLicenseCheckResult | null;
 }): Promise<LicenseEvaluationState> {
   const now = options.nowMs ?? Date.now();
   const ctx = options.context;
@@ -155,6 +188,18 @@ export async function evaluateLicenseState(options: {
     const payload = await verifyLicenseKey(options.licenseKey, options.publicJwk);
     if (payload) {
       if (!isLicenseExpired(payload, now)) {
+        if (options.onlineStatus?.status === 'revoked') {
+          return {
+            kind: 'revoked-license',
+            payload,
+            domainName: ctx.domainName,
+            hasFleetPolicy: ctx.hasFleetPolicy,
+            evalDaysRemaining: 0,
+            isEnterpriseUnlocked: false,
+            showPdfEvalFooter: true,
+            onlineStatus: options.onlineStatus,
+          };
+        }
         return {
           kind: 'licensed',
           payload,
@@ -163,6 +208,7 @@ export async function evaluateLicenseState(options: {
           evalDaysRemaining: 0,
           isEnterpriseUnlocked: true,
           showPdfEvalFooter: false,
+          onlineStatus: options.onlineStatus ?? null,
         };
       }
       return {
@@ -173,6 +219,7 @@ export async function evaluateLicenseState(options: {
         evalDaysRemaining: 0,
         isEnterpriseUnlocked: false,
         showPdfEvalFooter: true,
+        onlineStatus: options.onlineStatus ?? null,
       };
     }
   }

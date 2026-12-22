@@ -67,11 +67,14 @@ import {
 import { openClassroomModal } from './ui/classroomModal';
 import { openTeacherGuideModal, type GuideQuickAction } from './ui/guideModal';
 import {
+  DEFAULT_LICENSE_SERVER_URL,
   evaluateLicenseState,
   PDF_EVAL_FOOTER_TEXT,
+  shouldRunOnlineHeartbeat,
   verifyLicenseKey,
   type DeploymentContext,
   type LicenseEvaluationState,
+  type OnlineLicenseCheckResult,
 } from './licensing/license';
 import { isNewerSemver } from './updater/version';
 import {
@@ -173,6 +176,8 @@ class OpenNoteApp {
   private editingLicenseInline = false;
   private licenseErrorMsg = '';
   private policyLicenseKey: string | null = null;
+  private policyLicenseServerUrl: string | null = null;
+  private onlineLicenseStatus: OnlineLicenseCheckResult | null = null;
   private deploymentContext: DeploymentContext = {
     domainName: null,
     hasFleetPolicy: false,
@@ -318,6 +323,7 @@ class OpenNoteApp {
       setTimeout(() => void this.checkForUpdates(false), 5000);
       setInterval(() => void this.tryIdleAutoUpdate(), 60_000);
     }
+    setTimeout(() => void this.syncOnlineLicenseIfConfigured(), 10_000);
   }
 
   private async refreshLicenseState(): Promise<void> {
@@ -326,7 +332,28 @@ class OpenNoteApp {
     this.licenseState = await evaluateLicenseState({
       licenseKey: activeKey,
       context: this.deploymentContext,
+      onlineStatus: this.onlineLicenseStatus,
     });
+  }
+
+  private async syncOnlineLicenseIfConfigured(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    const serverUrl = this.policyLicenseServerUrl || DEFAULT_LICENSE_SERVER_URL;
+    if (!shouldRunOnlineHeartbeat(this.licenseState, serverUrl)) return;
+    const token =
+      this.policyLicenseKey?.trim() || localStorage.getItem('opennote_license_key')?.trim() || '';
+    if (!token) return;
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      this.onlineLicenseStatus = await invoke<OnlineLicenseCheckResult>('check_license_online', {
+        serverUrl,
+        token,
+      });
+      await this.refreshLicenseState();
+      if (this.popover === 'menu') this.renderPopover();
+    } catch {
+      // Non-blocking background check; classroom never interrupted
+    }
   }
 
   private async applyFleetPolicyIfPresent(): Promise<void> {
@@ -349,6 +376,7 @@ class OpenNoteApp {
           defaultLang?: string;
           organizationName?: string;
           licenseKey?: string;
+          licenseServerUrl?: string;
           defaultTheme?: string;
           disableAutoUpdate?: boolean;
           disablePalmErase?: boolean;
@@ -362,6 +390,7 @@ class OpenNoteApp {
 
       this.deploymentContext = ctx;
       this.policyLicenseKey = policy?.licenseKey?.trim() || null;
+      this.policyLicenseServerUrl = policy?.licenseServerUrl?.trim() || null;
       await this.refreshLicenseState();
 
       if (!policy) return;
@@ -2690,7 +2719,14 @@ class OpenNoteApp {
       const ls = this.licenseState;
       const savedKey = this.policyLicenseKey || localStorage.getItem('opennote_license_key') || '';
       const isWarningStatus =
-        ls.kind === 'org-evaluation-expired' || ls.kind === 'expired-license';
+        ls.kind === 'org-evaluation-expired' ||
+        ls.kind === 'expired-license' ||
+        ls.kind === 'revoked-license';
+      const isOverLimit =
+        ls.kind === 'licensed' &&
+        ls.onlineStatus?.status === 'over_limit' &&
+        typeof ls.onlineStatus.activeBoards === 'number' &&
+        typeof ls.onlineStatus.maxBoards === 'number';
 
       let licenseSubText = t(L, 'licensePersonalFree');
       if (ls.kind === 'licensed' && ls.payload) {
@@ -2702,6 +2738,8 @@ class OpenNoteApp {
         licenseSubText = `⚠ ${t(L, 'licenseOrgRequired')}`;
       } else if (ls.kind === 'expired-license' && ls.payload) {
         licenseSubText = `⚠ ${t(L, 'licenseExpired')} (${ls.payload.org})`;
+      } else if (ls.kind === 'revoked-license' && ls.payload) {
+        licenseSubText = `⛔ ${t(L, 'licenseRevoked')} (${ls.payload.org})`;
       }
 
       panel.innerHTML = `
@@ -2722,10 +2760,16 @@ class OpenNoteApp {
           isWarningStatus
             ? `
           <div style="margin-bottom:10px;padding:8px 10px;border-radius:10px;background:rgba(251,191,36,0.14);border:1px solid rgba(251,191,36,0.45);font-size:11.5px;color:#fde68a;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span>${ls.domainName ? `${ls.domainName} • ` : ''}${t(L, 'licenseOrgRequired')}</span>
+            <span>${ls.kind === 'revoked-license' ? t(L, 'licenseRevoked') : `${ls.domainName ? `${ls.domainName} • ` : ''}${t(L, 'licenseOrgRequired')}`}</span>
             <a href="https://jauysh.github.io/opennote/#pricing" target="_blank" rel="noopener" style="color:#ffd600;font-weight:800;white-space:nowrap;">Pricing ↗</a>
           </div>`
-            : ''
+            : isOverLimit
+              ? `
+          <div style="margin-bottom:10px;padding:8px 10px;border-radius:10px;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.38);font-size:11.5px;color:#fde68a;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span>⚠ ${t(L, 'licenseOverLimit').replace('{a}', String(ls.onlineStatus!.activeBoards)).replace('{m}', String(ls.onlineStatus!.maxBoards))}</span>
+            <a href="https://jauysh.github.io/opennote/#pricing" target="_blank" rel="noopener" style="color:#ffd600;font-weight:800;white-space:nowrap;">Upgrade ↗</a>
+          </div>`
+              : ''
         }
 
         ${

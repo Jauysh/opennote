@@ -4,6 +4,7 @@ import {
   PDF_EVAL_FOOTER_TEXT,
   evaluateLicenseState,
   isLicenseExpired,
+  shouldRunOnlineHeartbeat,
   verifyLicenseKey,
   type LicensePayload,
 } from '../src/licensing/license';
@@ -217,5 +218,133 @@ describe('Offline ECDSA P-256 License Verification & AD/Fleet Evaluation Engine'
     });
     expect(new TextDecoder().decode(withNotice.slice(0, 5))).toBe('%PDF-');
     expect(withNotice.byteLength).toBeGreaterThan(withoutNotice.byteLength);
+  });
+
+  it('transitions a valid key to revoked-license when onlineStatus is revoked', async () => {
+    const { privateKey, publicJwk } = await createEphemeralTestKeypair();
+    const payload: LicensePayload = {
+      v: 1,
+      id: 'LIC-2026-REV',
+      org: 'Revoked Academy',
+      tier: 'school',
+      maxBoards: 50,
+      issuedAt: '2026-12-22',
+      expiresAt: '2027-12-22',
+    };
+    const token = await signTestPayload(payload, privateKey);
+    const state = await evaluateLicenseState({
+      licenseKey: token,
+      context: { domainName: 'revoked.local', hasFleetPolicy: true, firstSeenEpochMs: BASE_NOW },
+      nowMs: BASE_NOW,
+      publicJwk,
+      onlineStatus: { status: 'revoked', reason: 'Key leaked publicly' },
+    });
+    expect(state.kind).toBe('revoked-license');
+    expect(state.isEnterpriseUnlocked).toBe(false);
+    expect(state.showPdfEvalFooter).toBe(true);
+    expect(state.onlineStatus?.reason).toBe('Key leaked publicly');
+  });
+
+  it('keeps over_limit licenses unlocked in class while surfacing onlineStatus for admin notice', async () => {
+    const { privateKey, publicJwk } = await createEphemeralTestKeypair();
+    const payload: LicensePayload = {
+      v: 1,
+      id: 'LIC-2026-OVER',
+      org: 'Growing School',
+      tier: 'school',
+      maxBoards: 50,
+      issuedAt: '2026-12-22',
+      expiresAt: '2027-12-22',
+    };
+    const token = await signTestPayload(payload, privateKey);
+    const state = await evaluateLicenseState({
+      licenseKey: token,
+      context: { domainName: 'growing.local', hasFleetPolicy: true, firstSeenEpochMs: BASE_NOW },
+      nowMs: BASE_NOW,
+      publicJwk,
+      onlineStatus: { status: 'over_limit', activeBoards: 62, maxBoards: 50 },
+    });
+    expect(state.kind).toBe('licensed');
+    expect(state.isEnterpriseUnlocked).toBe(true);
+    expect(state.showPdfEvalFooter).toBe(false);
+    expect(state.onlineStatus?.status).toBe('over_limit');
+    expect(state.onlineStatus?.activeBoards).toBe(62);
+  });
+
+  it('never runs online heartbeat for Lifetime, offlineOnly, personal-free, or empty server URL', async () => {
+    const { privateKey, publicJwk } = await createEphemeralTestKeypair();
+    const ctx = { domainName: 'school.local', hasFleetPolicy: true, firstSeenEpochMs: BASE_NOW };
+    const serverUrl = 'https://license.example.workers.dev';
+
+    const datedToken = await signTestPayload(
+      {
+        v: 1,
+        id: 'LIC-2026-DATED',
+        org: 'Dated School',
+        tier: 'school',
+        maxBoards: 50,
+        issuedAt: '2026-12-22',
+        expiresAt: '2027-12-22',
+      },
+      privateKey,
+    );
+    const datedState = await evaluateLicenseState({
+      licenseKey: datedToken,
+      context: ctx,
+      nowMs: BASE_NOW,
+      publicJwk,
+    });
+    expect(shouldRunOnlineHeartbeat(datedState, serverUrl)).toBe(true);
+    expect(shouldRunOnlineHeartbeat(datedState, '')).toBe(false);
+
+    const lifetimeToken = await signTestPayload(
+      {
+        v: 1,
+        id: 'LIC-2026-LIFE2',
+        org: 'Lifetime Network',
+        tier: 'network',
+        maxBoards: 0,
+        issuedAt: '2026-12-22',
+        expiresAt: null,
+      },
+      privateKey,
+    );
+    const lifetimeState = await evaluateLicenseState({
+      licenseKey: lifetimeToken,
+      context: ctx,
+      nowMs: BASE_NOW,
+      publicJwk,
+    });
+    expect(shouldRunOnlineHeartbeat(lifetimeState, serverUrl)).toBe(false);
+
+    const offlineToken = await signTestPayload(
+      {
+        v: 1,
+        id: 'LIC-2026-AIRGAP',
+        org: 'Airgapped Campus',
+        tier: 'school',
+        maxBoards: 40,
+        issuedAt: '2026-12-22',
+        expiresAt: '2027-12-22',
+        offlineOnly: true,
+      },
+      privateKey,
+    );
+    const offlineState = await evaluateLicenseState({
+      licenseKey: offlineToken,
+      context: ctx,
+      nowMs: BASE_NOW,
+      publicJwk,
+    });
+    expect(offlineState.payload?.offlineOnly).toBe(true);
+    expect(shouldRunOnlineHeartbeat(offlineState, serverUrl)).toBe(false);
+
+    const personalState = await evaluateLicenseState({
+      licenseKey: null,
+      context: { domainName: null, hasFleetPolicy: false, firstSeenEpochMs: BASE_NOW },
+      nowMs: BASE_NOW,
+      publicJwk,
+    });
+    expect(shouldRunOnlineHeartbeat(personalState, serverUrl)).toBe(false);
   });
 });

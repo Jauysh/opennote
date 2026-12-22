@@ -39,6 +39,8 @@ jobs:
         run: npm test
 
       - name: Build OpenNote Windows x64 NSIS & MSI installers
+        env:
+          VITE_LICENSE_SERVER_URL: ${{ vars.VITE_LICENSE_SERVER_URL }}
         run: npx tauri build --bundles nsis,msi
 
       - name: Optional Windows Authenticode Signing (when certificate secret is configured)
