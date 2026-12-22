@@ -51,14 +51,18 @@ Most interactive flat panels (`EMKOTECH`, `Seewo`, `Bytello`, `Newline`, `Hikvis
 
 ---
 
-## Licensing (Free for Individuals / Commercial Fleet License for Organizations)
+## Licensing (Free for Individuals / Transparent Pricing for Organizations)
 
-OpenNote uses a **WinRAR-style Dual License** — see [LICENSE.md](./LICENSE.md):
+OpenNote uses a **WinRAR-style Dual License** with **100% offline cryptographic license keys (`ON1.`)** — see [LICENSE.md](./LICENSE.md) and **[Pricing Page](https://jauysh.github.io/opennote/#pricing)**:
 
-| User Category | License Terms |
-| :--- | :--- |
-| **Individuals, Students & Personal Teaching** | **100% Free** for personal and individual educator use. Source code is open to inspect, build, and study. |
-| **Schools, School Networks, Companies & Hardware OEMs** | **40-Day Uninterrupted Evaluation** (never locks out a live class or `.onote`/`.pdf` files), followed by a **Commercial Site / Fleet / OEM License** for multi-device organizational deployments or panel bundling. Contact **[Jauysh](https://github.com/Jauysh/opennote/issues)**. |
+| Tier | User Category | Pricing |
+| :--- | :--- | :--- |
+| **Personal** | Individuals, students & independent teachers on personal devices | **Free (Forever)** |
+| **School Site** | 1 school campus / training center (up to 50 smartboards), 1 offline key via `policy.json`, invoice | **$199 / year** |
+| **Network / Enterprise** | Multi-campus school networks & companies (up to 250 boards), central IT controls & LAN rollout | **$899 / year** |
+| **Hardware OEM** | Smartboard manufacturers & OPS resellers pre-installing OpenNote on hardware | **$3–$8 / panel** |
+
+*Organizations receive a **40-day uninterrupted evaluation** — OpenNote never locks teachers out of a live lesson or corrupts `.onote`/`.pdf` files. Contact **[Jauysh](https://github.com/Jauysh/opennote/issues)** for invoices or OEM licensing.*
 
 ---
 

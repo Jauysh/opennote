@@ -55,7 +55,7 @@ $policyDir = "$env:ProgramData\OpenNote"
 New-Item -ItemType Directory -Force -Path $policyDir | Out-Null
 @'
 {
-  "organizationName": "Example School Network",
+  "licenseKey": "ON1.YOUR_SIGNED_LICENSE_KEY_HERE",
   "defaultLang": "ro",
   "defaultTheme": "chalk-green",
   "disableAutoUpdate": false

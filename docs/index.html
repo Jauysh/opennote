@@ -30,7 +30,7 @@
         "name": "OpenNote",
         "applicationCategory": "EducationalApplication",
         "operatingSystem": "Windows 10, Windows 11, Windows 10 IoT Enterprise LTSC",
-        "softwareVersion": "1.0.3",
+        "softwareVersion": "1.1.0",
         "fileSize": "2.3MB",
         "downloadUrl": "https://github.com/Jauysh/opennote/releases/latest/download/OpenNote-x64-setup.exe",
         "author": {
@@ -322,6 +322,75 @@
         font-size: 13.5px;
         color: var(--muted);
       }
+      .pricing-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 16px;
+        margin-top: 18px;
+      }
+      .price-card {
+        background: #fff;
+        border: 1.5px solid var(--ice);
+        border-radius: 18px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 12px;
+        box-shadow: 0 8px 22px rgba(0, 43, 91, 0.06);
+      }
+      .price-card.featured {
+        border: 2px solid var(--emerald);
+        box-shadow: 0 14px 32px rgba(19, 121, 75, 0.14);
+      }
+      .price-badge {
+        display: inline-block;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: rgba(19, 121, 75, 0.12);
+        color: var(--emerald);
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .price-amount {
+        font-size: 30px;
+        font-weight: 900;
+        color: var(--navy);
+        margin: 4px 0;
+      }
+      .price-amount span {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--muted);
+      }
+      .price-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 13px;
+        color: #334155;
+      }
+      .price-cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 11px 14px;
+        border-radius: 12px;
+        background: var(--navy);
+        color: var(--gold);
+        font-weight: 800;
+        font-size: 13.5px;
+        text-decoration: none;
+      }
+      .price-card.featured .price-cta {
+        background: var(--emerald);
+        color: #fff;
+      }
       footer {
         background: var(--navy-deep);
         color: #94a3b8;
@@ -378,7 +447,7 @@
 
         <div class="board-preview" aria-label="OpenNote Smartboard Preview">
           <div style="display:flex;justify-content:space-between;font-size:12px;color:#a7f3d0;margin-bottom:10px;font-weight:700;">
-            <span>OpenNote v1.0.3 • 60 FPS</span>
+            <span>OpenNote v1.1.0 • 60 FPS</span>
             <span>🖐️ Palm Erase Ready</span>
           </div>
           <div class="board-lines">
@@ -507,6 +576,76 @@
       </div>
     </section>
 
+    <section id="pricing" style="padding-top:8px;">
+      <div class="container">
+        <h2>Simple, Transparent Licensing (Free for Individuals • Affordable for Schools)</h2>
+        <p style="color:var(--muted);margin-top:0;">
+          100% offline cryptographic license keys (<code>ON1.</code>) — zero cloud accounts, zero telemetry, 40-day uninterrupted evaluation for organizations, and official invoices / bank transfer available.
+        </p>
+        <div class="pricing-grid">
+          <div class="price-card">
+            <div>
+              <span class="price-badge">Individuals</span>
+              <h3 style="margin:8px 0 2px;color:var(--navy);">Personal</h3>
+              <div class="price-amount">$0 <span>/ forever</span></div>
+              <ul class="price-list">
+                <li>✓ Individual teachers, tutors &amp; students</li>
+                <li>✓ Full chalkboard, notebooks &amp; palm erase</li>
+                <li>✓ Desktop &amp; PDF live annotation</li>
+                <li>✓ Zero nags on personal devices</li>
+              </ul>
+            </div>
+            <a class="price-cta" href="https://github.com/Jauysh/opennote/releases/latest/download/OpenNote-x64-setup.exe">Download Free</a>
+          </div>
+
+          <div class="price-card featured">
+            <div>
+              <span class="price-badge">Most Popular</span>
+              <h3 style="margin:8px 0 2px;color:var(--navy);">School Site</h3>
+              <div class="price-amount">$199 <span>/ year</span></div>
+              <ul class="price-list">
+                <li>✓ 1 school campus (up to 50 smartboards)</li>
+                <li>✓ 1 offline cryptographic key via <code>policy.json</code></li>
+                <li>✓ AD GPO / MeshCentral / MSI deployment</li>
+                <li>✓ Official invoice &amp; priority support</li>
+              </ul>
+            </div>
+            <a class="price-cta" href="https://github.com/Jauysh/opennote/issues/new?title=OpenNote+School+Site+License+Inquiry">Request School License</a>
+          </div>
+
+          <div class="price-card">
+            <div>
+              <span class="price-badge">Multi-Campus</span>
+              <h3 style="margin:8px 0 2px;color:var(--navy);">Network / Enterprise</h3>
+              <div class="price-amount">$899 <span>/ year</span></div>
+              <ul class="price-list">
+                <li>✓ School networks &amp; companies (up to 250 boards)</li>
+                <li>✓ Central IT policy &amp; update control</li>
+                <li>✓ Managed Google Workspace OAuth setup</li>
+                <li>✓ Offline LAN update package &amp; SLA</li>
+              </ul>
+            </div>
+            <a class="price-cta" href="https://github.com/Jauysh/opennote/issues/new?title=OpenNote+Network+Enterprise+License+Inquiry">Contact for Network</a>
+          </div>
+
+          <div class="price-card">
+            <div>
+              <span class="price-badge">Panel Vendors</span>
+              <h3 style="margin:8px 0 2px;color:var(--navy);">Hardware OEM</h3>
+              <div class="price-amount">$3–$8 <span>/ panel</span></div>
+              <ul class="price-list">
+                <li>✓ Pre-install on interactive flat panels &amp; OPS</li>
+                <li>✓ Replace bloated Note 5 on 4 GB hardware</li>
+                <li>✓ Custom OEM branding &amp; default rulings</li>
+                <li>✓ Volume &amp; annual distributor agreements</li>
+              </ul>
+            </div>
+            <a class="price-cta" href="https://github.com/Jauysh/opennote/issues/new?title=OpenNote+Hardware+OEM+Licensing+Inquiry">OEM Partnership</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section style="padding-top:8px;">
       <div class="container">
         <h2>IT Admins: 5-Second Silent Rollout (Active Directory GPO / MeshCentral / Winget)</h2>
@@ -558,7 +697,7 @@ Remove-Item $exe -Force -ErrorAction SilentlyContinue</code></pre>
     <footer>
       <div class="container">
         © 2026 <strong>OpenNote</strong> by <a href="https://github.com/Jauysh">Jauysh</a> •
-        <a href="https://github.com/Jauysh/opennote/releases/latest">Latest Release (v1.0.3)</a> •
+        <a href="https://github.com/Jauysh/opennote/releases/latest">Latest Release (v1.1.0)</a> •
         <a href="https://github.com/Jauysh/opennote/blob/main/LICENSE.md">Dual License</a>
       </div>
     </footer>

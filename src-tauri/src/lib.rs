@@ -9,7 +9,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WindowEvent};
 
 struct OverlayRuntimeState {
@@ -62,9 +62,18 @@ pub struct UpdateCheckInfo {
 pub struct FleetPolicy {
     pub default_lang: Option<String>,
     pub organization_name: Option<String>,
+    pub license_key: Option<String>,
     pub default_theme: Option<String>,
     pub disable_auto_update: Option<bool>,
     pub disable_palm_erase: Option<bool>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeploymentContext {
+    pub domain_name: Option<String>,
+    pub has_fleet_policy: bool,
+    pub first_seen_epoch_ms: u64,
 }
 
 fn parse_semver_tuple(v: &str) -> (u32, u32, u32) {
@@ -1077,6 +1086,80 @@ async fn load_binary_asset(app: AppHandle, asset_id: String) -> Result<Option<Ve
     .map_err(|e| e.to_string())?
 }
 
+#[cfg(target_os = "windows")]
+fn detect_dns_domain_name() -> Option<String> {
+    use windows_sys::Win32::System::SystemInformation::{
+        ComputerNameDnsDomain, GetComputerNameExW,
+    };
+    unsafe {
+        let mut n_size: u32 = 0;
+        let _ = GetComputerNameExW(ComputerNameDnsDomain, std::ptr::null_mut(), &mut n_size);
+        if n_size > 1 {
+            let mut buf = vec![0u16; n_size as usize];
+            let ok = GetComputerNameExW(ComputerNameDnsDomain, buf.as_mut_ptr(), &mut n_size);
+            if ok != 0 {
+                buf.truncate(n_size as usize);
+                let domain = String::from_utf16_lossy(&buf)
+                    .trim_matches(char::from(0))
+                    .trim()
+                    .to_string();
+                if !domain.is_empty() {
+                    return Some(domain);
+                }
+            }
+        }
+    }
+    std::env::var("USERDNSDOMAIN")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn detect_dns_domain_name() -> Option<String> {
+    None
+}
+
+fn fleet_policy_exists() -> bool {
+    let candidates = [
+        PathBuf::from(r"C:\ProgramData\OpenNote\policy.json"),
+        PathBuf::from("/Library/Application Support/OpenNote/policy.json"),
+    ];
+    candidates.iter().any(|p| p.exists())
+}
+
+fn read_or_init_first_seen_ms(app: &AppHandle) -> u64 {
+    let now_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let Ok(dir) = app.path().app_local_data_dir() else {
+        return now_ms;
+    };
+    let _ = fs::create_dir_all(&dir);
+    let marker = dir.join("eval_start.txt");
+    if let Ok(raw) = fs::read_to_string(&marker) {
+        if let Ok(parsed) = raw.trim().parse::<u64>() {
+            if parsed > 0 {
+                return parsed;
+            }
+        }
+    }
+    let _ = fs::write(&marker, now_ms.to_string());
+    now_ms
+}
+
+#[tauri::command]
+async fn get_deployment_context(app: AppHandle) -> Result<DeploymentContext, String> {
+    tauri::async_runtime::spawn_blocking(move || DeploymentContext {
+        domain_name: detect_dns_domain_name(),
+        has_fleet_policy: fleet_policy_exists(),
+        first_seen_epoch_ms: read_or_init_first_seen_ms(&app),
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 async fn load_fleet_policy() -> Result<Option<FleetPolicy>, String> {
     tauri::async_runtime::spawn_blocking(|| {
@@ -1343,6 +1426,7 @@ pub fn run() {
             store_binary_asset,
             load_binary_asset,
             load_fleet_policy,
+            get_deployment_context,
             save_autosave,
             load_autosave,
             save_pdf_and_open_classroom,

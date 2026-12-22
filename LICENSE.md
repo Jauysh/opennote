@@ -17,10 +17,18 @@ Permission is hereby granted, **free of charge**, to any **individual natural pe
 
 ## 2. Commercial, Institutional & OEM License (Companies & Organizations)
 
-Any **company, corporation, private enterprise, commercial school network, training center, government/municipal fleet deployment, or hardware OEM/distributor** deploying OpenNote across multiple organization-owned devices or bundling OpenNote with hardware/services must obtain a **Commercial Site or OEM License** after a **40-day evaluation period**.
+Any **company, corporation, private enterprise, commercial school network, training center, government/municipal fleet deployment, or hardware OEM/distributor** deploying OpenNote across multiple organization-owned devices (including Active Directory domain-joined devices or centrally managed `policy.json` fleets) or bundling OpenNote with hardware/services must obtain a **Commercial Site, Network, or OEM License** after a **40-day evaluation period**.
 
-* **Uninterrupted Classroom Evaluation (WinRAR Principle):** OpenNote never locks teachers out of an active lesson or corrupts user files `.onode` / `.pdf` after the evaluation window. Unlicensed institutional deployments remain functional for evaluation while requiring commercial registration for continued organizational use.
-* **Commercial Licensing & Inquiries:** Contact **Jauysh** via GitHub (`https://github.com/Jauysh/opennote`).
+| Tier | Scope | Standard Rate |
+| :--- | :--- | :--- |
+| **Personal** | Individual natural persons, students & personal teaching | **Free (Forever)** |
+| **School Site** | 1 school campus / training center (up to 50 smartboards), offline `ON1.` cryptographic key, `policy.json` GPO/MeshCentral rollout, invoice | **$199 / year** |
+| **Network / Enterprise** | Multi-campus school networks & corporate fleets (up to 250 boards), central IT policy & update control, LAN update package | **$899 / year** |
+| **Hardware OEM** | Smartboard manufacturers, OPS integrators & resellers pre-installing OpenNote on sold hardware | **$3–$8 / panel** (volume agreement) |
+
+* **Offline Cryptographic Verification (`ON1.` Keys):** Commercial licenses are delivered as cryptographically signed offline keys deployed once via `C:\ProgramData\OpenNote\policy.json` or `Menu → License` — requiring zero cloud activation servers or telemetry.
+* **Uninterrupted Classroom Evaluation (WinRAR Principle):** OpenNote never locks teachers out of an active lesson or corrupts user files (`.onote` / `.pdf`) after the 40-day evaluation window. Unlicensed organizational deployments display an evaluation reminder in the Menu and a subtle notice on exported PDFs until a valid commercial key is installed.
+* **Commercial Licensing & Inquiries:** Visit `https://jauysh.github.io/opennote/#pricing` or contact **Jauysh** via GitHub (`https://github.com/Jauysh/opennote/issues`).
 
 ---
 

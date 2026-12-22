@@ -14,6 +14,7 @@ export interface PdfExportOptions {
   printFriendlyWhite?: boolean;
   pageWidth?: number;
   pageHeight?: number;
+  evaluationNotice?: string;
 }
 
 function hexToRgb01(hex: string): { r: number; g: number; b: number } {
@@ -152,6 +153,17 @@ export async function exportDocumentToPdfBytes(
 
     // 3. Elements (PDF Y-axis goes bottom-up: yPdf = H - yCanvas)
     await renderPageElementsToPdf(pdf, page, boardPage, H, printFriendly, font, rgb);
+
+    if (options.evaluationNotice) {
+      page.drawText(options.evaluationNotice, {
+        x: 24,
+        y: 12,
+        size: 9,
+        font,
+        color: isDarkTheme(bgTheme) ? rgb(0.75, 0.82, 0.78) : rgb(0.45, 0.5, 0.56),
+        opacity: 0.78,
+      });
+    }
   }
 
   return pdf.save();

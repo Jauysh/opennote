@@ -98,6 +98,14 @@ export interface TranslationSet {
   pdfSelectPages: string;
   pdfImportAll: string;
   pdfImportBtn: string;
+  licensePersonalFree: string;
+  licenseEvalDays: string;
+  licenseOrgRequired: string;
+  licenseExpired: string;
+  licenseLifetime: string;
+  licenseInvalidKey: string;
+  licenseKeyPlaceholder: string;
+  licenseActivated: string;
 }
 
 export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
@@ -199,6 +207,14 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     pdfSelectPages: 'Pagini PDF ({n})',
     pdfImportAll: 'Toate',
     pdfImportBtn: 'Deschide paginile',
+    licensePersonalFree: 'Personal • Gratuit',
+    licenseEvalDays: 'Evaluare organizație • {n} zile',
+    licenseOrgRequired: 'Necesită licență comercială (evaluare expirată)',
+    licenseExpired: 'Licență expirată — reînnoiți',
+    licenseLifetime: 'Pe viață',
+    licenseInvalidKey: 'Cheie de licență invalidă!',
+    licenseKeyPlaceholder: 'Introduceți cheia ON1....',
+    licenseActivated: 'Licență activată:',
   },
   ru: {
     menu: 'Меню',
@@ -298,6 +314,14 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     pdfSelectPages: 'Страницы PDF ({n})',
     pdfImportAll: 'Все',
     pdfImportBtn: 'Открыть страницы',
+    licensePersonalFree: 'Личная • Бесплатно',
+    licenseEvalDays: 'Пробный период орг. • {n} дн.',
+    licenseOrgRequired: 'Требуется лицензия организации',
+    licenseExpired: 'Срок лицензии истёк',
+    licenseLifetime: 'Бессрочная',
+    licenseInvalidKey: 'Недействительный ключ лицензии!',
+    licenseKeyPlaceholder: 'Введите ключ ON1....',
+    licenseActivated: 'Лицензия активирована:',
   },
   en: {
     menu: 'Menu',
@@ -397,6 +421,14 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     pdfSelectPages: 'PDF Pages ({n})',
     pdfImportAll: 'All',
     pdfImportBtn: 'Open pages',
+    licensePersonalFree: 'Personal • Free',
+    licenseEvalDays: 'Org Evaluation • {n}d left',
+    licenseOrgRequired: 'Commercial Site License required',
+    licenseExpired: 'License expired — please renew',
+    licenseLifetime: 'Lifetime',
+    licenseInvalidKey: 'Invalid license key!',
+    licenseKeyPlaceholder: 'Paste ON1.... license key',
+    licenseActivated: 'License activated:',
   },
   tr: {
     menu: 'Menü',
@@ -496,6 +528,14 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSet> = {
     pdfSelectPages: 'PDF Sayfaları ({n})',
     pdfImportAll: 'Tümü',
     pdfImportBtn: 'Sayfaları aç',
+    licensePersonalFree: 'Kişisel • Ücretsiz',
+    licenseEvalDays: 'Kurumsal deneme • {n} gün',
+    licenseOrgRequired: 'Kurumsal lisans gerekli',
+    licenseExpired: 'Lisans süresi doldu',
+    licenseLifetime: 'Ömür boyu',
+    licenseInvalidKey: 'Geçersiz lisans anahtarı!',
+    licenseKeyPlaceholder: 'ON1.... lisans anahtarını girin',
+    licenseActivated: 'Lisans etkinleştirildi:',
   },
 };
 

@@ -1,6 +1,6 @@
 {
   "name": "opennote",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "OpenNote — Ultra-lightweight interactive smartboard suite for classroom panels (Tauri v2 + Canvas)",
@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "node scripts/sync-version.mjs && tsc --noEmit && vite build",
     "version:set": "node scripts/sync-version.mjs",
+    "license:keygen": "node scripts/keygen.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

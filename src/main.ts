@@ -66,6 +66,13 @@ import {
 } from './storage/autosave';
 import { openClassroomModal } from './ui/classroomModal';
 import { openTeacherGuideModal, type GuideQuickAction } from './ui/guideModal';
+import {
+  evaluateLicenseState,
+  PDF_EVAL_FOOTER_TEXT,
+  verifyLicenseKey,
+  type DeploymentContext,
+  type LicenseEvaluationState,
+} from './licensing/license';
 import { isNewerSemver } from './updater/version';
 import {
   buildCompassStroke,
@@ -164,6 +171,22 @@ class OpenNoteApp {
   private defaultTheme: BackgroundTheme = 'chalk-green';
   private confirmingNewLesson = false;
   private editingLicenseInline = false;
+  private licenseErrorMsg = '';
+  private policyLicenseKey: string | null = null;
+  private deploymentContext: DeploymentContext = {
+    domainName: null,
+    hasFleetPolicy: false,
+    firstSeenEpochMs: Date.now(),
+  };
+  private licenseState: LicenseEvaluationState = {
+    kind: 'personal-free',
+    payload: null,
+    domainName: null,
+    hasFleetPolicy: false,
+    evalDaysRemaining: 40,
+    isEnterpriseUnlocked: false,
+    showPdfEvalFooter: false,
+  };
   private lastInteractionAt = Date.now();
   private partialEraser = true;
   private palmEraseEnabled = localStorage.getItem('opennote_palm_erase') !== '0';
@@ -297,22 +320,52 @@ class OpenNoteApp {
     }
   }
 
+  private async refreshLicenseState(): Promise<void> {
+    const activeKey =
+      this.policyLicenseKey?.trim() || localStorage.getItem('opennote_license_key')?.trim() || null;
+    this.licenseState = await evaluateLicenseState({
+      licenseKey: activeKey,
+      context: this.deploymentContext,
+    });
+  }
+
   private async applyFleetPolicyIfPresent(): Promise<void> {
-    if (!isTauriRuntime()) return;
+    if (!isTauriRuntime()) {
+      const storedStart = Number(localStorage.getItem('opennote_eval_start') || '0');
+      const firstSeen = storedStart > 0 ? storedStart : Date.now();
+      if (!storedStart) localStorage.setItem('opennote_eval_start', String(firstSeen));
+      this.deploymentContext = {
+        domainName: null,
+        hasFleetPolicy: false,
+        firstSeenEpochMs: firstSeen,
+      };
+      await this.refreshLicenseState();
+      return;
+    }
     try {
       const { invoke } = await import('@tauri-apps/api/core');
-      const policy = await invoke<{
-        defaultLang?: string;
-        organizationName?: string;
-        defaultTheme?: string;
-        disableAutoUpdate?: boolean;
-        disablePalmErase?: boolean;
-      } | null>('load_fleet_policy');
+      const [policy, ctx] = await Promise.all([
+        invoke<{
+          defaultLang?: string;
+          organizationName?: string;
+          licenseKey?: string;
+          defaultTheme?: string;
+          disableAutoUpdate?: boolean;
+          disablePalmErase?: boolean;
+        } | null>('load_fleet_policy').catch(() => null),
+        invoke<DeploymentContext>('get_deployment_context').catch(() => ({
+          domainName: null,
+          hasFleetPolicy: false,
+          firstSeenEpochMs: Date.now(),
+        })),
+      ]);
+
+      this.deploymentContext = ctx;
+      this.policyLicenseKey = policy?.licenseKey?.trim() || null;
+      await this.refreshLicenseState();
+
       if (!policy) return;
 
-      if (policy.organizationName?.trim()) {
-        localStorage.setItem('opennote_org_license', policy.organizationName.trim());
-      }
       if (
         policy.defaultLang &&
         ['ro', 'ru', 'en', 'tr'].includes(policy.defaultLang) &&
@@ -329,7 +382,7 @@ class OpenNoteApp {
           if (!isDarkTheme(th)) this.penColor = '#1D4ED8';
         }
       }
-      if (policy.disableAutoUpdate) {
+      if (policy.disableAutoUpdate && this.licenseState.isEnterpriseUnlocked) {
         this.autoUpdateDisabled = true;
       }
       if (policy.disablePalmErase && localStorage.getItem('opennote_palm_erase') === null) {
@@ -1660,6 +1713,7 @@ class OpenNoteApp {
         printFriendlyWhite: false,
         pageWidth: window.innerWidth || 1920,
         pageHeight: window.innerHeight || 1080,
+        evaluationNotice: this.licenseState.showPdfEvalFooter ? PDF_EVAL_FOOTER_TEXT : undefined,
       });
 
       if (isTauriRuntime()) {
@@ -2226,6 +2280,7 @@ class OpenNoteApp {
         this.lang,
         this.classroomSession,
         (m) => this.showToast(m),
+        this.licenseState.showPdfEvalFooter ? PDF_EVAL_FOOTER_TEXT : undefined,
       );
     });
     this.uiLayer.querySelector('[data-nav="desktop"]')?.addEventListener('click', () => {
@@ -2632,31 +2687,57 @@ class OpenNoteApp {
         this.renderPopover();
       });
     } else if (this.popover === 'menu') {
-      const licOrg =
-        localStorage.getItem('opennote_org_license') ||
-        localStorage.getItem('opennode_org_license') ||
-        '';
+      const ls = this.licenseState;
+      const savedKey = this.policyLicenseKey || localStorage.getItem('opennote_license_key') || '';
+      const isWarningStatus =
+        ls.kind === 'org-evaluation-expired' || ls.kind === 'expired-license';
+
+      let licenseSubText = t(L, 'licensePersonalFree');
+      if (ls.kind === 'licensed' && ls.payload) {
+        const expText = ls.payload.expiresAt ?? t(L, 'licenseLifetime');
+        licenseSubText = `✓ ${ls.payload.org} (${expText})`;
+      } else if (ls.kind === 'org-evaluation') {
+        licenseSubText = t(L, 'licenseEvalDays').replace('{n}', String(ls.evalDaysRemaining));
+      } else if (ls.kind === 'org-evaluation-expired') {
+        licenseSubText = `⚠ ${t(L, 'licenseOrgRequired')}`;
+      } else if (ls.kind === 'expired-license' && ls.payload) {
+        licenseSubText = `⚠ ${t(L, 'licenseExpired')} (${ls.payload.org})`;
+      }
+
       panel.innerHTML = `
         <div class="on-brand-banner" style="justify-content:space-between;">
           <div style="display:flex;align-items:center;gap:10px;">
             <img src="/opennote-mark.svg" alt="OpenNote" style="width:38px;height:38px;border-radius:10px;" />
             <div>
               <p class="on-brand-title">OpenNote Smartboard</p>
-              <div class="on-brand-sub">${licOrg ? `Licensed: ${licOrg}` : 'Personal Free • Org Evaluation'}</div>
+              <div class="on-brand-sub" style="${isWarningStatus ? 'color:#fbbf24;' : ''}">${licenseSubText}</div>
             </div>
           </div>
           <button class="action-chip" data-license style="min-height:32px;padding:4px 10px;font-size:11px;">
-            🔑 ${licOrg ? 'Registered' : 'License'}
+            🔑 ${ls.kind === 'licensed' ? 'Licensed' : 'License'}
           </button>
         </div>
 
         ${
+          isWarningStatus
+            ? `
+          <div style="margin-bottom:10px;padding:8px 10px;border-radius:10px;background:rgba(251,191,36,0.14);border:1px solid rgba(251,191,36,0.45);font-size:11.5px;color:#fde68a;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span>${ls.domainName ? `${ls.domainName} • ` : ''}${t(L, 'licenseOrgRequired')}</span>
+            <a href="https://jauysh.github.io/opennote/#pricing" target="_blank" rel="noopener" style="color:#ffd600;font-weight:800;white-space:nowrap;">Pricing ↗</a>
+          </div>`
+            : ''
+        }
+
+        ${
           this.editingLicenseInline
             ? `
-          <div style="display:flex;gap:6px;margin-bottom:12px;">
-            <input type="text" data-lic-input value="${licOrg.replace(/"/g, '&quot;')}" placeholder="Organization / School Name"
-              style="flex:1;padding:8px 10px;border-radius:9px;border:1.5px solid var(--on-gold);background:rgba(0,20,45,0.9);color:#fff;font-size:13px;outline:none;" />
-            <button class="action-chip selected" data-lic-save style="min-height:36px;padding:4px 12px;">✓</button>
+          <div style="margin-bottom:12px;">
+            <div style="display:flex;gap:6px;">
+              <input type="text" data-lic-input value="${savedKey.replace(/"/g, '&quot;')}" placeholder="${t(L, 'licenseKeyPlaceholder')}"
+                style="flex:1;padding:8px 10px;border-radius:9px;border:1.5px solid var(--on-gold);background:rgba(0,20,45,0.9);color:#fff;font-size:12px;outline:none;" />
+              <button class="action-chip selected" data-lic-save style="min-height:36px;padding:4px 12px;">✓</button>
+            </div>
+            ${this.licenseErrorMsg ? `<div style="margin-top:6px;color:#fca5a5;font-size:11.5px;font-weight:700;">${this.licenseErrorMsg}</div>` : ''}
           </div>`
             : ''
         }
@@ -2707,19 +2788,32 @@ class OpenNoteApp {
 
       panel.querySelector('[data-license]')?.addEventListener('click', () => {
         this.editingLicenseInline = !this.editingLicenseInline;
+        this.licenseErrorMsg = '';
         this.renderPopover();
         panel.querySelector<HTMLInputElement>('[data-lic-input]')?.focus();
       });
 
-      panel.querySelector('[data-lic-save]')?.addEventListener('click', () => {
-        const entered = panel.querySelector<HTMLInputElement>('[data-lic-input]')?.value ?? '';
-        if (entered.trim()) {
-          localStorage.setItem('opennote_org_license', entered.trim());
-        } else {
-          localStorage.removeItem('opennote_org_license');
-          localStorage.removeItem('opennode_org_license');
+      panel.querySelector('[data-lic-save]')?.addEventListener('click', async () => {
+        const entered = (panel.querySelector<HTMLInputElement>('[data-lic-input]')?.value ?? '').trim();
+        if (!entered) {
+          localStorage.removeItem('opennote_license_key');
+          this.licenseErrorMsg = '';
+          this.editingLicenseInline = false;
+          await this.refreshLicenseState();
+          this.renderPopover();
+          return;
         }
+        const verified = await verifyLicenseKey(entered);
+        if (!verified) {
+          this.licenseErrorMsg = t(L, 'licenseInvalidKey');
+          this.renderPopover();
+          return;
+        }
+        localStorage.setItem('opennote_license_key', entered);
+        this.licenseErrorMsg = '';
         this.editingLicenseInline = false;
+        await this.refreshLicenseState();
+        this.showToast(`✓ ${t(L, 'licenseActivated')} ${verified.org}`);
         this.renderPopover();
       });
 
@@ -2859,6 +2953,7 @@ class OpenNoteApp {
         this.lang,
         this.classroomSession,
         (m) => this.showToast(m),
+        this.licenseState.showPdfEvalFooter ? PDF_EVAL_FOOTER_TEXT : undefined,
       );
     }
   }
@@ -3069,7 +3164,10 @@ class OpenNoteApp {
   }
 
   private async exportPdfDirect(): Promise<void> {
-    const bytes = await exportDocumentToPdfBytes(this.store.doc, { printFriendlyWhite: false });
+    const bytes = await exportDocumentToPdfBytes(this.store.doc, {
+      printFriendlyWhite: false,
+      evaluationNotice: this.licenseState.showPdfEvalFooter ? PDF_EVAL_FOOTER_TEXT : undefined,
+    });
     triggerBrowserDownload(bytes, `${this.store.doc.title}.pdf`, 'application/pdf');
   }
 

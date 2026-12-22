@@ -1,6 +1,6 @@
 [package]
 name = "opennote"
-version = "1.0.3"
+version = "1.1.0"
 description = "OpenNote — Ultra-lightweight Interactive Smartboard Suite"
 authors = ["Jauysh <https://github.com/Jauysh>"]
 license-file = "../LICENSE.md"
@@ -28,6 +28,7 @@ png = "0.17"
 windows-sys = { version = "0.59", features = [
   "Win32_Foundation",
   "Win32_Graphics_Gdi",
+  "Win32_System_SystemInformation",
   "Win32_UI_WindowsAndMessaging",
 ] }
 
