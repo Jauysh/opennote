@@ -28,7 +28,7 @@ Any **company, corporation, private enterprise, commercial school network, train
 
 * **Offline Cryptographic Verification (`ON1.` Keys):** Commercial licenses are delivered as cryptographically signed offline keys deployed once via `C:\ProgramData\OpenNote\policy.json` or `Menu → License` — requiring zero cloud activation servers or telemetry.
 * **Uninterrupted Classroom Evaluation (WinRAR Principle):** OpenNote never locks teachers out of an active lesson or corrupts user files (`.onote` / `.pdf`) after the 40-day evaluation window. Unlicensed organizational deployments display an evaluation reminder in the Menu and a subtle notice on exported PDFs until a valid commercial key is installed.
-* **Commercial Licensing & Inquiries:** Visit `https://jauysh.github.io/opennote/#pricing` or contact **Jauysh** via GitHub (`https://github.com/Jauysh/opennote/issues`).
+* **Commercial Licensing & Inquiries:** Visit `https://opennote.niaz.kz/#pricing`, download the 1-page school proposal at `https://opennote.niaz.kz/proposal.html`, or email `licensing@opennote.niaz.kz`.
 
 ---
 

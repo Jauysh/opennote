@@ -26,16 +26,16 @@ npx wrangler d1 execute opennote-licenses --remote --file=./schema.sql -c wrangl
 ### 2. Upload Encrypted Secrets (Never Commit These!)
 ```bash
 # 1. Your existing ECDSA P-256 private signing key
-npx wrangler secret put LICENSE_PRIVATE_PEM < ~/.config/opennote-licensing/private.pem
+npx wrangler secret put LICENSE_PRIVATE_PEM -c wrangler.local.toml < ~/.config/opennote-licensing/private.pem
 
 # 2. Telegram Admin Bot (create bot via @BotFather, get your numeric chat ID via @userinfobot)
-npx wrangler secret put TELEGRAM_BOT_TOKEN
-npx wrangler secret put TELEGRAM_ADMIN_CHAT_ID
-npx wrangler secret put TELEGRAM_WEBHOOK_SECRET   # any random 32-char secret string
+npx wrangler secret put TELEGRAM_BOT_TOKEN -c wrangler.local.toml
+npx wrangler secret put TELEGRAM_ADMIN_CHAT_ID -c wrangler.local.toml
+npx wrangler secret put TELEGRAM_WEBHOOK_SECRET -c wrangler.local.toml   # any random hex secret (no colons)
 
 # 3. Optional: Automatic Email Delivery (https://resend.com — 3,000 emails/mo free)
-npx wrangler secret put RESEND_API_KEY
-npx wrangler secret put RESEND_FROM_EMAIL         # e.g. OpenNote <licensing@yourdomain.com>
+npx wrangler secret put RESEND_API_KEY -c wrangler.local.toml
+npx wrangler secret put RESEND_FROM_EMAIL -c wrangler.local.toml        # e.g. OpenNote Licensing <licensing@yourdomain.com>
 
 # 4. Optional: Automated Payment Webhooks (Polar.sh recommended)
 npx wrangler secret put POLAR_WEBHOOK_SECRET -c wrangler.local.toml
@@ -45,7 +45,7 @@ npx wrangler secret put LEMONSQUEEZY_WEBHOOK_SECRET -c wrangler.local.toml
 
 ### 3. Deploy Worker
 ```bash
-npx wrangler deploy
+npx wrangler deploy -c wrangler.local.toml
 ```
 Note the live URL, e.g. `https://opennote-license-server.<your-subdomain>.workers.dev`.
 

@@ -7,9 +7,10 @@
 
   Built with **Rust (Tauri v2) + HTML5 Canvas** by **[Jauysh](https://github.com/Jauysh)** — engineered to run at `60 FPS` even on **`4 GB RAM` classroom OPS modules**, **`Windows 10 IoT Enterprise LTSC`**, and **`Windows 10 / 11 x64`** (`Legacy BIOS/MBR` & `UEFI`).
 
-  [![Download Windows x64 .exe](https://img.shields.io/badge/Download_Windows_x64-.exe_(2.3_MB)-13794B?style=for-the-badge&logo=windows)](https://github.com/Jauysh/opennote/releases/latest/download/OpenNote-x64-setup.exe)
-  [![Download Enterprise .msi](https://img.shields.io/badge/Enterprise_GPO-.msi_(2.9_MB)-002B5B?style=for-the-badge&logo=windows)](https://github.com/Jauysh/opennote/releases/latest/download/OpenNote-x64.msi)
-  [![Official Website](https://img.shields.io/badge/Website-OpenNote_Landing-D97706?style=for-the-badge)](https://jauysh.github.io/opennote/)
+  [![Download Windows x64 .exe](https://img.shields.io/badge/Download_Windows_x64-.exe_(2.37_MB)-13794B?style=for-the-badge&logo=windows)](https://github.com/Jauysh/opennote/releases/latest/download/OpenNote-x64-setup.exe)
+  [![Download Enterprise .msi](https://img.shields.io/badge/Enterprise_GPO-.msi_(3.1_MB)-002B5B?style=for-the-badge&logo=windows)](https://github.com/Jauysh/opennote/releases/latest/download/OpenNote-x64.msi)
+  [![Official Website](https://img.shields.io/badge/Website-opennote.niaz.kz-D97706?style=for-the-badge)](https://opennote.niaz.kz/)
+  [![School Proposal PDF](https://img.shields.io/badge/1--Page_Proposal-PDF_(EN/KZ/RU)-1E40AF?style=for-the-badge)](https://opennote.niaz.kz/proposal.html)
 </div>
 
 ---
@@ -36,9 +37,10 @@ Most interactive flat panels (`EMKOTECH`, `Seewo`, `Bytello`, `Newline`, `Hikvis
 
 ## Core Classroom Capabilities
 
-1. **Eye-Friendly Chalkboard & Primary School Notebooks (`Grades 1–12`):**
+1. **Eye-Friendly Chalkboard, 4K DirectInk & Primary School Notebooks (`Grades 1–12`):**
+   - **4-Stage `DirectInk + Wet/Dry` 4K Engine:** dedicated `desynchronized` wet canvas (`pointerrawupdate` + `navigator.ink`) with `2160px` backing-store cap for zero-lag 60 FPS ink even on 4 GB RAM Intel UHD 620 OPS panels.
    - Dark-green chalkboard (`#1B3B2B`), matte black, warm paper, and crisp white school notebook (`#FCFDFF`) themes.
-   - **10 exact 1:1 rulings:** 1st-Grade **65° Slanted Cursive (`Caiet Tip I / Косая линейка`)**, 2nd-Grade **Double-Line (`Tip II`)**, **Large Math Grid (`1st Grade`)**, standard math grid, ruled, 4-line English, 5-line Music Staff, dot grid, and X/Y coordinate axes — with red margin & bold-line visibility toggles.
+   - **10 exact 1:1 rulings:** 1st-Grade **65° Slanted Cursive (`Caiet Tip I / Косая линейка`)**, dense **60° Slanted Handwriting Grid**, 2nd-Grade **Double-Line (`Tip II`)**, **Large Math Grid (`1st Grade`)**, standard math grid, ruled, 4-line English, 5-line Music Staff, dot grid, and X/Y coordinate axes — with red margin & bold-line visibility toggles.
    - **7 locked 1-tap worksheets:** *Number House, Teaching Clock, Number Lines (`0–10`, `0–20`), 2/3 Columns, Venn Diagram* (palm-erasing student answers never erases the worksheet!).
 2. **True Zero-Shift Live Desktop & External PDF Workflow:**
    - Open any PDF textbook, PowerPoint, Word doc, or browser video in **Chrome, Edge, or Adobe Reader**.
@@ -53,7 +55,7 @@ Most interactive flat panels (`EMKOTECH`, `Seewo`, `Bytello`, `Newline`, `Hikvis
 
 ## Licensing (Free for Individuals / Transparent Pricing for Organizations)
 
-OpenNote uses a **WinRAR-style Dual License** with **100% offline cryptographic license keys (`ON1.`)** — see [LICENSE.md](./LICENSE.md) and **[Pricing Page](https://jauysh.github.io/opennote/#pricing)**:
+OpenNote uses a **WinRAR-style Dual License** with **100% offline cryptographic license keys (`ON1.`)** — see [LICENSE.md](./LICENSE.md), **[Pricing Page](https://opennote.niaz.kz/#pricing)**, and **[1-Page Printable School Proposal (PDF)](https://opennote.niaz.kz/proposal.html)**:
 
 | Tier | User Category | Pricing |
 | :--- | :--- | :--- |
@@ -62,7 +64,7 @@ OpenNote uses a **WinRAR-style Dual License** with **100% offline cryptographic 
 | **Network / Enterprise** | Multi-campus school networks & companies (up to 250 boards), central IT controls & LAN rollout | **$899 / year** |
 | **Hardware OEM** | Smartboard manufacturers & OPS resellers pre-installing OpenNote on hardware | **$3–$8 / panel** |
 
-*Organizations receive a **40-day uninterrupted evaluation** — OpenNote never locks teachers out of a live lesson or corrupts `.onote`/`.pdf` files. Contact **[Jauysh](https://github.com/Jauysh/opennote/issues)** for invoices or OEM licensing.*
+*Organizations receive a **40-day uninterrupted evaluation** — OpenNote never locks teachers out of a live lesson or corrupts `.onote`/`.pdf` files. Request an invoice or OEM quote directly at **[opennote.niaz.kz/#pricing](https://opennote.niaz.kz/#pricing)** or email **`licensing@opennote.niaz.kz`**. Self-hosted Cloudflare Workers + D1 license server, Telegram admin bot, and Polar.sh/Resend webhook automation live in [`license-server/`](./license-server/README.md).*
 
 ---
 
@@ -102,18 +104,18 @@ Full RMM & AD guide: **[docs/MESHCENTRAL_DEPLOYMENT.md](./docs/MESHCENTRAL_DEPLO
 git clone https://github.com/Jauysh/opennote.git
 cd opennote
 npm install
-npm test              # Run 31 Vitest unit tests
+npm test              # Run 53 Vitest unit tests (engine, PDF, licensing, Worker)
 npm run dev           # Launch browser canvas preview (http://localhost:1420)
 npm run tauri dev     # Launch native Tauri v2 dual-window desktop app
 npm run tauri build   # Build local release installer in src-tauri/target/release/bundle/
 ```
 
 ### 3. Automated Release Workflow (GitHub Actions CI/CD)
-Pushing a `vX.Y.Z` tag automatically builds Windows `x64` `.exe` + `.msi`, generates `OpenNote-x64-setup.exe.sha256`, publishes the GitHub Release, and updates the [GitHub Pages site](https://jauysh.github.io/opennote/):
+Pushing a `vX.Y.Z` tag automatically builds Windows `x64` `.exe` + `.msi`, generates `OpenNote-x64-setup.exe.sha256`, publishes the GitHub Release, and updates **[opennote.niaz.kz](https://opennote.niaz.kz/)** (GitHub Pages):
 ```bash
-npm run version:set -- 1.0.2
+npm run version:set -- 1.2.1
 npm test && npm run build
-git add -A && git commit -m "release: v1.0.2"
-git tag v1.0.2
+git add -A && git commit -m "release: v1.2.1"
+git tag v1.2.1
 git push origin main --tags
 ```

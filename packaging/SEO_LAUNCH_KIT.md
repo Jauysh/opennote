@@ -11,14 +11,14 @@ Open `https://github.com/Jauysh/opennote` → click the **⚙️ (Gear icon)** n
 - **Description:**
   `Ultra-lightweight (2.3 MB) interactive smartboard whiteboard & live PDF annotation suite for Windows classrooms — fast EasiNote 5 / Note 5, SMART Notebook, OpenBoard & Epic Pen alternative.`
 - **Website:**
-  `https://jauysh.github.io/opennote/`
+  `https://opennote.niaz.kz/`
 - **Topics (paste separated by spaces):**
   `smartboard` `interactive-whiteboard` `whiteboard` `screen-annotation` `easinote` `openboard-alternative` `classroom` `education` `pdf-annotation` `windows-10-ltsc` `tauri` `rust`
 
 ### Enable GitHub Pages (1 Click)
 1. Go to `https://github.com/Jauysh/opennote/settings/pages`
 2. Under **Build and deployment → Source**, choose **GitHub Actions** (or **Deploy from a branch → `main` → `/docs`**).
-3. Your landing site goes live in ~30 seconds at **`https://jauysh.github.io/opennote/`**.
+3. Your landing site goes live at **`https://opennote.niaz.kz/`** (with `docs/CNAME`, `proposal.html`, `llms.txt`, and `llms-full.txt`).
 
 ---
 
@@ -27,7 +27,7 @@ Open `https://github.com/Jauysh/opennote` → click the **⚙️ (Gear icon)** n
 Submit at `https://alternativeto.net/manage/add-item/`:
 
 - **Name:** `OpenNote`
-- **Official Website:** `https://jauysh.github.io/opennote/`
+- **Official Website:** `https://opennote.niaz.kz/`
 - **GitHub URL:** `https://github.com/Jauysh/opennote`
 - **License:** `Free for Personal Use` (`Freemium / Commercial for Organizations`)
 - **Platforms:** `Windows`
