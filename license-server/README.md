@@ -41,6 +41,10 @@ npx wrangler secret put RESEND_FROM_EMAIL -c wrangler.local.toml        # e.g. O
 npx wrangler secret put POLAR_WEBHOOK_SECRET -c wrangler.local.toml
 npx wrangler secret put PADDLE_WEBHOOK_SECRET -c wrangler.local.toml
 npx wrangler secret put LEMONSQUEEZY_WEBHOOK_SECRET -c wrangler.local.toml
+
+# 5. Optional: Server-Side Meta Conversions API (Lead & Purchase deduplication for Instagram/Facebook Ads)
+npx wrangler secret put META_PIXEL_ID -c wrangler.local.toml
+npx wrangler secret put META_CAPI_ACCESS_TOKEN -c wrangler.local.toml
 ```
 
 ### 3. Deploy Worker

@@ -1,5 +1,7 @@
 import {
   constantTimeEqualStrings,
+  normalizePhoneForMeta,
+  sha256Hex,
   signLicensePayload,
   verifyHmacSha256Hex,
   verifyLicenseToken,
@@ -41,6 +43,8 @@ export interface WorkerEnv {
   POLAR_WEBHOOK_SECRET?: string;
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;
+  META_PIXEL_ID?: string;
+  META_CAPI_ACCESS_TOKEN?: string;
 }
 
 export const OPENNOTE_PUBLIC_JWK: JsonWebKey = {
@@ -462,6 +466,20 @@ async function handleLeadRequest(
     await sendTelegramMessage(env, env.TELEGRAM_ADMIN_CHAT_ID, lines.join('\n'));
   }
 
+  await sendMetaCapiEvent(
+    env,
+    {
+      eventName: 'Lead',
+      eventId: id,
+      email: contact.includes('@') ? contact : null,
+      phone: contact.includes('@') ? null : contact,
+      value: tier === 'network' ? 899 : 199,
+      currency: 'USD',
+      customData: { tier, boards, payment_method: paymentMethod },
+    },
+    nowMs,
+  );
+
   return jsonResponse({ ok: true, id }, 200, CORS_HEADERS);
 }
 
@@ -496,6 +514,62 @@ async function sendTelegramMessage(
       disable_web_page_preview: true,
     }),
   }).catch(() => undefined);
+}
+
+async function sendMetaCapiEvent(
+  env: WorkerEnv,
+  input: {
+    eventName: 'Lead' | 'Purchase';
+    eventId: string;
+    email?: string | null;
+    phone?: string | null;
+    value?: number;
+    currency?: string;
+    customData?: Record<string, unknown>;
+  },
+  nowMs: number,
+): Promise<void> {
+  const pixelId = String(env.META_PIXEL_ID || '').trim();
+  const token = String(env.META_CAPI_ACCESS_TOKEN || '').trim();
+  if (!pixelId || !/^\d{6,20}$/.test(pixelId) || !token) return;
+
+  const userData: Record<string, string[]> = {};
+  if (input.email && input.email.includes('@')) {
+    userData.em = [await sha256Hex(input.email.trim().toLowerCase())];
+  }
+  if (input.phone) {
+    const norm = normalizePhoneForMeta(input.phone);
+    if (norm.length >= 10) {
+      userData.ph = [await sha256Hex(norm)];
+    }
+  }
+
+  const customData: Record<string, unknown> = { ...(input.customData || {}) };
+  if (typeof input.value === 'number' && Number.isFinite(input.value)) {
+    customData.value = input.value;
+    customData.currency = input.currency || 'USD';
+  }
+
+  await fetch(
+    `https://graph.facebook.com/v21.0/${pixelId}/events?access_token=${encodeURIComponent(token)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        data: [
+          {
+            event_name: input.eventName,
+            event_time: Math.floor(nowMs / 1000),
+            action_source: 'website',
+            event_id: input.eventId,
+            event_source_url: 'https://opennote.niaz.kz/',
+            user_data: userData,
+            ...(Object.keys(customData).length > 0 ? { custom_data: customData } : {}),
+          },
+        ],
+      }),
+    },
+  ).catch(() => undefined);
 }
 
 async function sendLicenseEmail(
@@ -1022,6 +1096,19 @@ async function handleLemonSqueezyWebhook(
     );
   }
 
+  await sendMetaCapiEvent(
+    env,
+    {
+      eventName: 'Purchase',
+      eventId: orderRef,
+      email: buyerEmail,
+      value: payload.tier === 'network' ? 899 : 199,
+      currency: 'USD',
+      customData: { tier: payload.tier, boards: payload.maxBoards },
+    },
+    nowMs,
+  );
+
   return jsonResponse({ ok: true, licenseId: payload.id });
 }
 
@@ -1091,6 +1178,19 @@ async function handlePaddleWebhook(
       `💰 Paddle Sale: ${payload.org} (${payload.tier}, ${payload.maxBoards} boards)\nID: ${payload.id}\nEmail: ${buyerEmail}`,
     );
   }
+
+  await sendMetaCapiEvent(
+    env,
+    {
+      eventName: 'Purchase',
+      eventId: orderRef,
+      email: buyerEmail,
+      value: payload.tier === 'network' ? 899 : 199,
+      currency: 'USD',
+      customData: { tier: payload.tier, boards: payload.maxBoards },
+    },
+    nowMs,
+  );
 
   return jsonResponse({ ok: true, licenseId: payload.id });
 }
@@ -1198,6 +1298,19 @@ async function handlePolarWebhook(
       ].join('\n'),
     );
   }
+
+  await sendMetaCapiEvent(
+    env,
+    {
+      eventName: 'Purchase',
+      eventId: orderRef,
+      email: buyerEmail,
+      value: payload.tier === 'network' ? 899 : 199,
+      currency: 'USD',
+      customData: { tier: payload.tier, boards: payload.maxBoards },
+    },
+    nowMs,
+  );
 
   return jsonResponse({ ok: true, licenseId: payload.id });
 }

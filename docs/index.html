@@ -1131,6 +1131,8 @@ Remove-Item $exe -Force -ErrorAction SilentlyContinue</code></pre>
         <a href="https://github.com/Jauysh/opennote/releases/latest">Latest Release (v1.2.1)</a> •
         <a href="https://github.com/Jauysh/opennote/blob/main/LICENSE.md">Dual License</a> •
         <a href="./proposal.html">School Proposal (PDF)</a> •
+        <a href="./legal.html#privacy">Privacy</a> •
+        <a href="./legal.html#refund">14-Day Refund</a> •
         <a href="./llms.txt">llms.txt</a>
       </div>
     </footer>
@@ -1200,6 +1202,7 @@ Remove-Item $exe -Force -ErrorAction SilentlyContinue</code></pre>
         let tool = 'pen';
         let color = 'auto';
         let drawing = false;
+        let demoTracked = false;
         let activeStroke = null;
         const strokes = [];
 
@@ -1314,6 +1317,10 @@ Remove-Item $exe -Force -ErrorAction SilentlyContinue</code></pre>
 
         canvas.addEventListener('pointerdown', (e) => {
           canvas.setPointerCapture(e.pointerId);
+          if (!demoTracked) {
+            demoTracked = true;
+            if (window.openNoteTrackAd) window.openNoteTrackAd('view_demo', { content_name: 'live_demo' });
+          }
           drawing = true;
           const p = getPt(e);
           activeStroke = {
@@ -1374,6 +1381,47 @@ Remove-Item $exe -Force -ErrorAction SilentlyContinue</code></pre>
           });
         })
         .catch(() => {});
+      // Opt-in Ad & Conversion Tracking (GA4 / Google Ads, Meta Pixel, Microsoft Clarity)
+      // Zero external scripts loaded while IDs remain empty.
+      (function () {
+        const OPENNOTE_TRACKING = { gaId: '', metaPixelId: '', clarityId: '' };
+        const gaId = /^(G|AW)-[A-Z0-9]+$/i.test(OPENNOTE_TRACKING.gaId.trim()) ? OPENNOTE_TRACKING.gaId.trim() : '';
+        const pixelId = /^\d{6,20}$/.test(OPENNOTE_TRACKING.metaPixelId.trim()) ? OPENNOTE_TRACKING.metaPixelId.trim() : '';
+        const clarityId = /^[a-z0-9]{6,20}$/i.test(OPENNOTE_TRACKING.clarityId.trim()) ? OPENNOTE_TRACKING.clarityId.trim() : '';
+
+        if (gaId) {
+          const s = document.createElement('script');
+          s.async = true;
+          s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(gaId);
+          document.head.appendChild(s);
+          window.dataLayer = window.dataLayer || [];
+          window.gtag = function () { window.dataLayer.push(arguments); };
+          window.gtag('js', new Date());
+          window.gtag('config', gaId, { anonymize_ip: true });
+        }
+        if (pixelId) {
+          !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+          window.fbq('init', pixelId);
+          window.fbq('track', 'PageView');
+        }
+        if (clarityId) {
+          (function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src='https://www.clarity.ms/tag/'+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,'clarity','script',clarityId);
+        }
+
+        window.openNoteTrackAd = function (name, params, eventId) {
+          try {
+            if (typeof window.gtag === 'function') window.gtag('event', name, params || {});
+          } catch {}
+          try {
+            if (typeof window.fbq === 'function') {
+              const opts = eventId ? { eventID: eventId } : undefined;
+              if (name === 'view_demo' || name === 'download') window.fbq('track', 'ViewContent', params || {});
+              else if (name === 'begin_checkout') window.fbq('track', 'InitiateCheckout', params || {});
+              else if (name === 'generate_lead') window.fbq('track', 'Lead', params || {}, opts);
+            }
+          } catch {}
+        };
+      })();
       // Zero-cookie privacy-first landing analytics (no cookies, no IP storage)
       (function () {
         const API_BASE = 'https://opennote-license-server.opennote-edu.workers.dev';
@@ -1391,9 +1439,16 @@ Remove-Item $exe -Force -ErrorAction SilentlyContinue</code></pre>
           const a = e.target && e.target.closest ? e.target.closest('a') : null;
           if (!a) return;
           const href = (a.getAttribute('href') || '').toLowerCase();
-          if (href.endsWith('.exe')) send('download_exe');
-          else if (href.endsWith('.msi')) send('download_msi');
-          else if (a.classList.contains('price-cta')) send('pricing_click');
+          if (href.endsWith('.exe')) {
+            send('download_exe');
+            if (window.openNoteTrackAd) window.openNoteTrackAd('download', { content_name: 'OpenNote-x64-setup.exe' });
+          } else if (href.endsWith('.msi')) {
+            send('download_msi');
+            if (window.openNoteTrackAd) window.openNoteTrackAd('download', { content_name: 'OpenNote-x64.msi' });
+          } else if (a.classList.contains('price-cta')) {
+            send('pricing_click');
+            if (window.openNoteTrackAd) window.openNoteTrackAd('begin_checkout', { content_name: a.dataset.leadTier || 'polar_checkout' });
+          }
         });
 
         const LEAD_I18N = {
@@ -1463,6 +1518,14 @@ Remove-Item $exe -Force -ErrorAction SilentlyContinue</code></pre>
             if (!res.ok || !data.ok) throw new Error(data.error || 'Request failed');
             statusEl.className = 'lead-status ok';
             statusEl.textContent = t.ok + (data.id || 'OK');
+            if (window.openNoteTrackAd) {
+              const tierVal = String(fd.get('tier') || 'school');
+              window.openNoteTrackAd(
+                'generate_lead',
+                { value: tierVal === 'network' ? 899 : 199, currency: 'USD', content_name: tierVal },
+                data.id || undefined,
+              );
+            }
             form.reset();
           } catch (err) {
             statusEl.className = 'lead-status err';

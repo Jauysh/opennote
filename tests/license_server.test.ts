@@ -977,4 +977,94 @@ describe('Cloudflare Worker License Server (Heartbeat, Telegram Bot & Payment We
     expect(await otherRes.json()).toEqual({ ok: true, ignored: 'non_opennote_product' });
     expect(calls.length).toBe(callsBefore);
   });
+
+  it('sends server-side Meta CAPI Lead and Purchase events with SHA-256 hashed contacts when configured', async () => {
+    const { env } = await createTestWorkerEnv();
+    env.META_PIXEL_ID = '123456789012345';
+    env.META_CAPI_ACCESS_TOKEN = 'meta-capi-test-token';
+
+    const metaCalls: Array<{ url: string; body: Record<string, unknown> }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('graph.facebook.com')) {
+          metaCalls.push({
+            url,
+            body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {},
+          });
+        }
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }),
+    );
+
+    // 1. POST /api/lead with KZ 8-prefix phone -> Meta CAPI Lead with normalized 7... SHA-256 hash
+    const leadRes = await handleRequest(
+      new Request('https://license.example.workers.dev/api/lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          org: 'Astana Lyceum',
+          tier: 'school',
+          boards: 45,
+          contact: '8 (701) 555-12-34',
+          paymentMethod: 'kaspi',
+        }),
+      }),
+      env,
+      NOW,
+    );
+    expect(leadRes.status).toBe(200);
+    const leadBody = (await leadRes.json()) as { id: string };
+    expect(metaCalls.length).toBe(1);
+    const leadEv = (metaCalls[0].body.data as Array<Record<string, unknown>>)[0];
+    expect(leadEv.event_name).toBe('Lead');
+    expect(leadEv.event_id).toBe(leadBody.id);
+    expect((leadEv.user_data as { ph?: string[] }).ph?.[0]).toMatch(/^[a-f0-9]{64}$/);
+    expect((leadEv.custom_data as { value?: number; currency?: string }).value).toBe(199);
+
+    // 2. POST /webhook/polar -> Meta CAPI Purchase with hashed buyer email & $899 value
+    const polarPayload = JSON.stringify({
+      type: 'order.paid',
+      data: {
+        id: 'ord_meta_capi_1',
+        amount: 89900,
+        customer: { email: 'CFO@School.EDU', name: 'CFO' },
+        product: { name: 'OpenNote Network / Enterprise' },
+      },
+    });
+    const whTs = String(Math.floor(NOW / 1000));
+    const key = await globalThis.crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode('polar_whs_test_secret_789'),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign'],
+    );
+    const sigBuf = await globalThis.crypto.subtle.sign(
+      'HMAC',
+      key,
+      new TextEncoder().encode(`msg_mc_1.${whTs}.${polarPayload}`),
+    );
+    const polarRes = await handleRequest(
+      new Request('https://license.example.workers.dev/webhook/polar', {
+        method: 'POST',
+        headers: {
+          'webhook-id': 'msg_mc_1',
+          'webhook-timestamp': whTs,
+          'webhook-signature': `v1,${bytesToBase64(new Uint8Array(sigBuf))}`,
+        },
+        body: polarPayload,
+      }),
+      env,
+      NOW,
+    );
+    expect(polarRes.status).toBe(200);
+    expect(metaCalls.length).toBe(2);
+    const purEv = (metaCalls[1].body.data as Array<Record<string, unknown>>)[0];
+    expect(purEv.event_name).toBe('Purchase');
+    expect(purEv.event_id).toBe('polar:ord_meta_capi_1');
+    expect((purEv.user_data as { em?: string[] }).em?.[0]).toMatch(/^[a-f0-9]{64}$/);
+    expect((purEv.custom_data as { value?: number; currency?: string }).value).toBe(899);
+  });
 });

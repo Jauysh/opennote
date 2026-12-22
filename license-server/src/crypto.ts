@@ -287,3 +287,16 @@ export async function verifyPolarSignature(
 
   return false;
 }
+
+export async function sha256Hex(input: string): Promise<string> {
+  const buf = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function normalizePhoneForMeta(raw: string): string {
+  const digits = raw.replace(/\D+/g, '');
+  if (digits.length === 11 && digits.startsWith('8')) {
+    return `7${digits.slice(1)}`;
+  }
+  return digits;
+}
