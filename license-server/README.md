@@ -2,7 +2,9 @@
 
 Zero-cost (`$0/month` on Cloudflare Free Tier) licensing backend for **OpenNote**:
 - **Weekly anonymous board seat counter** (`POST /api/heartbeat`, rolling 45-day active window, 30-day offline grace on smartboards, Lifetime & `offlineOnly` keys never phone home).
-- **Private Telegram Admin Bot** (`POST /telegram/<secret>`) to `/issue`, `/stats`, `/revoke`, `/unrevoke`, and `/extend` signed `ON1.` keys right from your phone.
+- **Private Telegram Admin Bot** (`POST /telegram/<secret>`) to `/issue`, `/stats`, `/metrics`, `/revoke`, `/unrevoke`, and `/extend` signed `ON1.` keys right from your phone.
+- **Daily Renewal & Upsell Cron (`0 7 * * *`)** alerting Telegram 30 days & 7 days before license expiry and whenever a school exceeds its board limit (deduplicated via `alert_log`).
+- **Zero-Cookie Landing Analytics (`POST /api/event`)** storing daily aggregated `pageview`, `download_exe`, `download_msi`, and `pricing_click` counts in D1 (no cookies, no IP storage).
 - **24/7 Automated Payment Webhooks** for **LemonSqueezy** (`POST /webhook/lemonsqueezy`) and **Paddle** (`POST /webhook/paddle`) with automatic email delivery via **Resend**.
 
 ---
@@ -15,9 +17,9 @@ cd license-server
 npx wrangler login
 npx wrangler d1 create opennote-licenses
 ```
-Copy the returned `database_id` into `license-server/wrangler.toml` (uncomment the `[[d1_databases]]` block), then apply the schema:
+Copy the returned `database_id` into a gitignored `license-server/wrangler.local.toml` (copied from `wrangler.toml`, uncommenting `[[d1_databases]]`), then apply the schema:
 ```bash
-npx wrangler d1 execute opennote-licenses --remote --file=./schema.sql
+npx wrangler d1 execute opennote-licenses --remote --file=./schema.sql -c wrangler.local.toml
 ```
 
 ### 2. Upload Encrypted Secrets (Never Commit These!)

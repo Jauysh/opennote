@@ -19,6 +19,15 @@ export interface D1DatabaseLike {
   prepare(query: string): D1PreparedStatementLike;
 }
 
+export interface ScheduledControllerLike {
+  cron?: string;
+  scheduledTime?: number;
+}
+
+export interface ExecutionContextLike {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
 export interface WorkerEnv {
   DB: D1DatabaseLike;
   LICENSE_PRIVATE_PEM: string;
@@ -42,6 +51,12 @@ export const OPENNOTE_PUBLIC_JWK: JsonWebKey = {
 const ACTIVE_WINDOW_MS = 45 * 86_400_000;
 const BOARD_HASH_RE = /^[a-f0-9]{16,128}$/i;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ALLOWED_SITE_EVENTS = new Set(['pageview', 'download_exe', 'download_msi', 'pricing_click']);
+const CORS_HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
 
 interface LicenseRow {
   id: string;
@@ -59,11 +74,275 @@ interface LicenseRow {
   created_at: string;
 }
 
-function jsonResponse(data: unknown, status = 200): Response {
+function jsonResponse(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...(extraHeaders || {}) },
   });
+}
+
+function normalizeReferrer(raw: unknown): string {
+  const s = String(raw || '').trim();
+  if (!s) return 'direct';
+  try {
+    const u = new URL(s.includes('://') ? s : `https://${s}`);
+    return (u.hostname || 'direct').toLowerCase().slice(0, 64);
+  } catch {
+    return s.toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 64) || 'direct';
+  }
+}
+
+async function handleSiteEvent(request: Request, env: WorkerEnv, nowMs: number): Promise<Response> {
+  let body: { event?: string; ref?: string };
+  try {
+    body = (await request.json()) as { event?: string; ref?: string };
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON body' }, 400, CORS_HEADERS);
+  }
+
+  const event = String(body.event || '').trim().toLowerCase();
+  if (!ALLOWED_SITE_EVENTS.has(event)) {
+    return jsonResponse({ error: 'Unsupported event' }, 400, CORS_HEADERS);
+  }
+
+  const day = new Date(nowMs).toISOString().slice(0, 10);
+  const ref = normalizeReferrer(body.ref);
+  const cfCountry = (request as Request & { cf?: { country?: string } }).cf?.country;
+  const country = String(cfCountry || 'XX')
+    .toUpperCase()
+    .replace(/[^A-Z]/g, '')
+    .slice(0, 2) || 'XX';
+
+  await env.DB.prepare(
+    `INSERT INTO site_events (day, event, ref, country, count)
+     VALUES (?, ?, ?, ?, 1)
+     ON CONFLICT(day, event, ref, country) DO UPDATE SET count = count + 1`,
+  )
+    .bind(day, event, ref, country)
+    .run();
+
+  return jsonResponse({ ok: true }, 200, CORS_HEADERS);
+}
+
+export async function buildMetricsReport(env: WorkerEnv, nowMs = Date.now()): Promise<string> {
+  let totalGhDownloads = 0;
+  let latestTag = 'n/a';
+  let latestDownloads = 0;
+  let ghAvailable = false;
+
+  try {
+    const ghRes = await fetch('https://api.github.com/repos/Jauysh/opennote/releases?per_page=20', {
+      headers: {
+        'User-Agent': 'OpenNote-License-Server',
+        Accept: 'application/vnd.github+json',
+      },
+    });
+    if (ghRes.ok) {
+      const releases = (await ghRes.json()) as Array<{
+        tag_name?: string;
+        assets?: Array<{ name?: string; download_count?: number }>;
+      }>;
+      if (Array.isArray(releases)) {
+        ghAvailable = true;
+        releases.forEach((rel, idx) => {
+          const relDl = (rel.assets || []).reduce((acc, a) => {
+            const name = (a.name || '').toLowerCase();
+            if (name.endsWith('.exe') || name.endsWith('.msi')) {
+              return acc + Number(a.download_count || 0);
+            }
+            return acc;
+          }, 0);
+          totalGhDownloads += relDl;
+          if (idx === 0) {
+            latestTag = rel.tag_name || 'latest';
+            latestDownloads = relDl;
+          }
+        });
+      }
+    }
+  } catch {
+    ghAvailable = false;
+  }
+
+  const thirtyDaysAgo = new Date(nowMs - 30 * 86_400_000).toISOString().slice(0, 10);
+  const eventRows = (
+    await env.DB.prepare('SELECT event, ref, country, count FROM site_events WHERE day >= ?')
+      .bind(thirtyDaysAgo)
+      .all<{ event: string; ref: string; country: string; count: number }>()
+  ).results;
+
+  let pageviews = 0;
+  let dlExe = 0;
+  let dlMsi = 0;
+  let pricingClicks = 0;
+  const refMap = new Map<string, number>();
+  const countryMap = new Map<string, number>();
+
+  for (const row of eventRows) {
+    const cnt = Number(row.count || 0);
+    if (row.event === 'pageview') {
+      pageviews += cnt;
+      refMap.set(row.ref || 'direct', (refMap.get(row.ref || 'direct') || 0) + cnt);
+      countryMap.set(row.country || 'XX', (countryMap.get(row.country || 'XX') || 0) + cnt);
+    } else if (row.event === 'download_exe') {
+      dlExe += cnt;
+    } else if (row.event === 'download_msi') {
+      dlMsi += cnt;
+    } else if (row.event === 'pricing_click') {
+      pricingClicks += cnt;
+    }
+  }
+
+  const topRefs = Array.from(refMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([k, v]) => `${k}(${v})`)
+    .join(', ');
+  const topCountries = Array.from(countryMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([k, v]) => `${k}(${v})`)
+    .join(', ');
+  const totalSiteClicks = dlExe + dlMsi;
+  const dlConv = pageviews > 0 ? `${((totalSiteClicks / pageviews) * 100).toFixed(1)}%` : '0%';
+
+  const activeCutoff = nowMs - ACTIVE_WINDOW_MS;
+  const licRows = (
+    await env.DB.prepare('SELECT * FROM licenses WHERE revoked = 0').all<LicenseRow>()
+  ).results;
+  const boardCounts = (
+    await env.DB.prepare(
+      'SELECT license_id, COUNT(*) as cnt FROM board_activations WHERE last_seen_at >= ? GROUP BY license_id',
+    )
+      .bind(activeCutoff)
+      .all<{ license_id: string; cnt: number }>()
+  ).results;
+
+  const boardByLic = new Map<string, number>();
+  let totalActiveBoards = 0;
+  for (const b of boardCounts) {
+    const c = Number(b.cnt || 0);
+    boardByLic.set(b.license_id, c);
+    totalActiveBoards += c;
+  }
+
+  let schoolCnt = 0;
+  let networkCnt = 0;
+  let oemCnt = 0;
+  let expiring30d = 0;
+  let overLimitCnt = 0;
+
+  for (const lic of licRows) {
+    if (lic.tier === 'school') schoolCnt += 1;
+    else if (lic.tier === 'network') networkCnt += 1;
+    else if (lic.tier === 'oem') oemCnt += 1;
+
+    if (lic.expires_at) {
+      const daysLeft = Math.ceil((Date.parse(`${lic.expires_at}T23:59:59Z`) - nowMs) / 86_400_000);
+      if (daysLeft >= 0 && daysLeft <= 30) expiring30d += 1;
+    }
+    const active = boardByLic.get(lic.id) || 0;
+    if (lic.max_boards > 0 && active > lic.max_boards) overLimitCnt += 1;
+  }
+
+  const estArr = schoolCnt * 199 + networkCnt * 899;
+
+  return [
+    '📊 OpenNote Metrics (30d)',
+    '',
+    `⬇️ GitHub Downloads: ${ghAvailable ? `${totalGhDownloads} total (${latestTag}: ${latestDownloads})` : 'unavailable'}`,
+    `🌐 Landing (30d): ${pageviews} views | ${dlExe} EXE + ${dlMsi} MSI (${dlConv}) | ${pricingClicks} pricing clicks`,
+    `🔗 Top refs: ${topRefs || 'none'}`,
+    `🗺️ Top countries: ${topCountries || 'none'}`,
+    '',
+    `🏫 Active Licenses: ${licRows.length} (School: ${schoolCnt}, Network: ${networkCnt}, OEM: ${oemCnt})`,
+    `💰 Est. ARR: $${estArr}/yr`,
+    `🖥️ Active Boards (45d): ${totalActiveBoards}`,
+    `⚠️ Alerts: ${expiring30d} expiring <=30d | ${overLimitCnt} over limit`,
+  ].join('\n');
+}
+
+export async function runDailyAlerts(
+  env: WorkerEnv,
+  nowMs = Date.now(),
+): Promise<{ alertsSent: number }> {
+  if (!env.TELEGRAM_ADMIN_CHAT_ID || !env.TELEGRAM_BOT_TOKEN) {
+    return { alertsSent: 0 };
+  }
+
+  const licRows = (
+    await env.DB.prepare('SELECT * FROM licenses WHERE revoked = 0').all<LicenseRow>()
+  ).results;
+  const activeCutoff = nowMs - ACTIVE_WINDOW_MS;
+  const monthKey = new Date(nowMs).toISOString().slice(0, 7);
+  let alertsSent = 0;
+
+  for (const r of licRows) {
+    const cntRow = await env.DB.prepare(
+      'SELECT COUNT(*) as cnt FROM board_activations WHERE license_id = ? AND last_seen_at >= ?',
+    )
+      .bind(r.id, activeCutoff)
+      .first<{ cnt: number }>();
+    const activeBoards = Number(cntRow?.cnt ?? 0);
+
+    if (r.expires_at) {
+      const daysLeft = Math.ceil((Date.parse(`${r.expires_at}T23:59:59Z`) - nowMs) / 86_400_000);
+      let alertKey: string | null = null;
+      let prefix = '';
+      if (daysLeft >= 0 && daysLeft <= 7) {
+        alertKey = `exp_7d:${r.expires_at}`;
+        prefix = `🚨 7 күн қалды (${daysLeft}d)`;
+      } else if (daysLeft > 7 && daysLeft <= 30) {
+        alertKey = `exp_30d:${r.expires_at}`;
+        prefix = `⏰ 30 күн қалды (${daysLeft}d)`;
+      }
+
+      if (alertKey) {
+        const logged = await env.DB.prepare(
+          'SELECT 1 as ok FROM alert_log WHERE license_id = ? AND alert_key = ?',
+        )
+          .bind(r.id, alertKey)
+          .first<{ ok: number }>();
+        if (!logged) {
+          await env.DB.prepare(
+            'INSERT INTO alert_log (license_id, alert_key, sent_at) VALUES (?, ?, ?)',
+          )
+            .bind(r.id, alertKey, nowMs)
+            .run();
+          await sendTelegramMessage(
+            env,
+            env.TELEGRAM_ADMIN_CHAT_ID,
+            `${prefix}: ${r.org} (${r.id})\nExpires: ${r.expires_at} | Active boards: ${activeBoards}/${r.max_boards === 0 ? '∞' : r.max_boards}`,
+          );
+          alertsSent += 1;
+        }
+      }
+    }
+
+    if (r.max_boards > 0 && activeBoards > r.max_boards) {
+      const overKey = `over_limit:${monthKey}`;
+      const logged = await env.DB.prepare(
+        'SELECT 1 as ok FROM alert_log WHERE license_id = ? AND alert_key = ?',
+      )
+        .bind(r.id, overKey)
+        .first<{ ok: number }>();
+      if (!logged) {
+        await env.DB.prepare(
+          'INSERT INTO alert_log (license_id, alert_key, sent_at) VALUES (?, ?, ?)',
+        )
+          .bind(r.id, overKey, nowMs)
+          .run();
+        await sendTelegramMessage(
+          env,
+          env.TELEGRAM_ADMIN_CHAT_ID,
+          `📈 Over-limit Upsell: ${r.org} (${r.id})\nActive boards: ${activeBoards}/${r.max_boards} (${r.tier})`,
+        );
+        alertsSent += 1;
+      }
+    }
+  }
+
+  return { alertsSent };
 }
 
 function resolvePublicJwk(env: WorkerEnv): JsonWebKey {
@@ -374,11 +653,18 @@ async function handleTelegram(
         'OpenNote License Admin Bot:',
         '/issue "School Name" <school|network|oem> <boards> <YYYY-MM-DD|lifetime> [offline]',
         '/stats [LIC-ID]',
+        '/metrics',
         '/revoke <LIC-ID> [reason]',
         '/unrevoke <LIC-ID>',
         '/extend <LIC-ID> <YYYY-MM-DD|lifetime>',
       ].join('\n'),
     );
+    return jsonResponse({ ok: true });
+  }
+
+  if (cmd === '/metrics') {
+    const report = await buildMetricsReport(env, nowMs);
+    await sendTelegramMessage(env, chatId, report);
     return jsonResponse({ ok: true });
   }
 
@@ -701,6 +987,14 @@ export async function handleRequest(
     return jsonResponse({ ok: true, service: 'opennote-license-server' });
   }
 
+  if (request.method === 'OPTIONS' && path === '/api/event') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+
+  if (request.method === 'POST' && path === '/api/event') {
+    return handleSiteEvent(request, env, nowMs);
+  }
+
   if (request.method === 'POST' && path === '/api/heartbeat') {
     return handleHeartbeat(request, env, nowMs);
   }
@@ -724,5 +1018,12 @@ export async function handleRequest(
 export default {
   fetch(request: Request, env: WorkerEnv): Promise<Response> {
     return handleRequest(request, env);
+  },
+  scheduled(
+    _controller: ScheduledControllerLike,
+    env: WorkerEnv,
+    ctx: ExecutionContextLike,
+  ): void {
+    ctx.waitUntil(runDailyAlerts(env));
   },
 };

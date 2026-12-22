@@ -25,3 +25,19 @@ CREATE TABLE IF NOT EXISTS board_activations (
 
 CREATE INDEX IF NOT EXISTS idx_activations_recent
   ON board_activations (license_id, last_seen_at);
+
+CREATE TABLE IF NOT EXISTS alert_log (
+  license_id TEXT NOT NULL,
+  alert_key TEXT NOT NULL,
+  sent_at INTEGER NOT NULL,
+  PRIMARY KEY (license_id, alert_key)
+);
+
+CREATE TABLE IF NOT EXISTS site_events (
+  day TEXT NOT NULL,
+  event TEXT NOT NULL,
+  ref TEXT NOT NULL DEFAULT '',
+  country TEXT NOT NULL DEFAULT '',
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, event, ref, country)
+);

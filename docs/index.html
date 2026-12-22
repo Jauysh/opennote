@@ -764,6 +764,27 @@ Remove-Item $exe -Force -ErrorAction SilentlyContinue</code></pre>
           });
         })
         .catch(() => {});
+      // Zero-cookie privacy-first landing analytics (no cookies, no IP storage)
+      (function () {
+        const EP = 'https://opennote-license-server.opennote-edu.workers.dev/api/event';
+        const send = (ev) => {
+          const payload = JSON.stringify({ event: ev, ref: document.referrer || '' });
+          if (navigator.sendBeacon) {
+            navigator.sendBeacon(EP, new Blob([payload], { type: 'application/json' }));
+          } else {
+            fetch(EP, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
+          }
+        };
+        send('pageview');
+        document.addEventListener('click', (e) => {
+          const a = e.target && e.target.closest ? e.target.closest('a') : null;
+          if (!a) return;
+          const href = (a.getAttribute('href') || '').toLowerCase();
+          if (href.endsWith('.exe')) send('download_exe');
+          else if (href.endsWith('.msi')) send('download_msi');
+          else if (a.classList.contains('price-cta')) send('pricing_click');
+        });
+      })();
     </script>
   </body>
 </html>

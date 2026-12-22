@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   handleRequest,
+  runDailyAlerts,
   type D1DatabaseLike,
   type D1PreparedStatementLike,
   type WorkerEnv,
@@ -34,6 +35,11 @@ interface StoredActivation {
 function createMemoryD1(): D1DatabaseLike {
   const licenses = new Map<string, StoredLicense>();
   const activations = new Map<string, StoredActivation>();
+  const alertLog = new Set<string>();
+  const siteEvents = new Map<
+    string,
+    { day: string; event: string; ref: string; country: string; count: number }
+  >();
 
   return {
     prepare(rawQuery: string): D1PreparedStatementLike {
@@ -69,12 +75,22 @@ function createMemoryD1(): D1DatabaseLike {
             }
             return { cnt } as T;
           }
+          if (q === 'SELECT 1 as ok FROM alert_log WHERE license_id = ? AND alert_key = ?') {
+            const key = `${String(bound[0])}:${String(bound[1])}`;
+            return (alertLog.has(key) ? { ok: 1 } : null) as T | null;
+          }
           throw new Error(`Unhandled D1 first() query: ${q}`);
         },
         async all<T = Record<string, unknown>>() {
           if (q === 'SELECT * FROM licenses WHERE id = ?') {
             const row = licenses.get(String(bound[0]));
             return { results: (row ? [{ ...row }] : []) as T[] };
+          }
+          if (q === 'SELECT * FROM licenses WHERE revoked = 0') {
+            const rows = Array.from(licenses.values())
+              .filter((r) => r.revoked === 0)
+              .map((r) => ({ ...r }));
+            return { results: rows as T[] };
           }
           if (q.startsWith('SELECT * FROM licenses ORDER BY created_at DESC LIMIT 15')) {
             const rows = Array.from(licenses.values())
@@ -83,9 +99,53 @@ function createMemoryD1(): D1DatabaseLike {
               .map((r) => ({ ...r }));
             return { results: rows as T[] };
           }
+          if (q === 'SELECT event, ref, country, count FROM site_events WHERE day >= ?') {
+            const since = String(bound[0]);
+            const rows = Array.from(siteEvents.values())
+              .filter((e) => e.day >= since)
+              .map((e) => ({ event: e.event, ref: e.ref, country: e.country, count: e.count }));
+            return { results: rows as T[] };
+          }
+          if (
+            q ===
+            'SELECT license_id, COUNT(*) as cnt FROM board_activations WHERE last_seen_at >= ? GROUP BY license_id'
+          ) {
+            const cutoff = Number(bound[0]);
+            const counts = new Map<string, number>();
+            for (const act of activations.values()) {
+              if (act.last_seen_at >= cutoff) {
+                counts.set(act.license_id, (counts.get(act.license_id) || 0) + 1);
+              }
+            }
+            const rows = Array.from(counts.entries()).map(([license_id, cnt]) => ({
+              license_id,
+              cnt,
+            }));
+            return { results: rows as T[] };
+          }
           throw new Error(`Unhandled D1 all() query: ${q}`);
         },
         async run() {
+          if (q.startsWith('INSERT INTO site_events')) {
+            const day = String(bound[0]);
+            const event = String(bound[1]);
+            const ref = String(bound[2]);
+            const country = String(bound[3]);
+            const key = `${day}|${event}|${ref}|${country}`;
+            const prev = siteEvents.get(key);
+            siteEvents.set(key, {
+              day,
+              event,
+              ref,
+              country,
+              count: (prev?.count || 0) + 1,
+            });
+            return { success: true };
+          }
+          if (q === 'INSERT INTO alert_log (license_id, alert_key, sent_at) VALUES (?, ?, ?)') {
+            alertLog.add(`${String(bound[0])}:${String(bound[1])}`);
+            return { success: true };
+          }
           if (q.startsWith('INSERT INTO licenses')) {
             const isManual = q.includes('NULL, NULL');
             const row: StoredLicense = isManual
@@ -505,5 +565,129 @@ describe('Cloudflare Worker License Server (Heartbeat, Telegram Bot & Payment We
     const paddleBody = (await okPaddle.json()) as { ok: boolean; licenseId: string };
     expect(paddleBody.ok).toBe(true);
     expect(paddleBody.licenseId).toMatch(/^LIC-2026-/);
+  });
+
+  it('tracks zero-cookie landing events, reports /metrics, and deduplicates daily Cron alerts', async () => {
+    const { env } = await createTestWorkerEnv();
+    const sentMessages: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('api.github.com/repos/Jauysh/opennote/releases')) {
+          return new Response(
+            JSON.stringify([
+              {
+                tag_name: 'v1.2.0',
+                assets: [
+                  { name: 'OpenNote-x64-setup.exe', download_count: 140 },
+                  { name: 'OpenNote-x64.msi', download_count: 35 },
+                ],
+              },
+              {
+                tag_name: 'v1.1.0',
+                assets: [{ name: 'OpenNote-x64-setup.exe', download_count: 200 }],
+              },
+            ]),
+            { status: 200 },
+          );
+        }
+        if (url.includes('api.telegram.org')) {
+          const parsed = JSON.parse(String(init?.body || '{}')) as { text?: string };
+          if (parsed.text) sentMessages.push(parsed.text);
+        }
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }),
+    );
+
+    // 1. CORS preflight & POST /api/event
+    const optRes = await handleRequest(
+      new Request('https://license.example.workers.dev/api/event', { method: 'OPTIONS' }),
+      env,
+      NOW,
+    );
+    expect(optRes.status).toBe(204);
+    expect(optRes.headers.get('Access-Control-Allow-Origin')).toBe('*');
+
+    const badEv = await handleRequest(
+      new Request('https://license.example.workers.dev/api/event', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event: 'invalid_event' }),
+      }),
+      env,
+      NOW,
+    );
+    expect(badEv.status).toBe(400);
+
+    for (const ev of [
+      { event: 'pageview', ref: 'https://alternativeto.net/software/easinote/' },
+      { event: 'pageview', ref: '' },
+      { event: 'download_exe', ref: 'https://alternativeto.net/' },
+      { event: 'pricing_click', ref: '' },
+    ]) {
+      const r = await handleRequest(
+        new Request('https://license.example.workers.dev/api/event', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(ev),
+        }),
+        env,
+        NOW,
+      );
+      expect(r.status).toBe(200);
+    }
+
+    // 2. Issue two licenses: one expiring in 20 days (over limit), one expiring in 5 days
+    const makeTgReq = (text: string) =>
+      new Request('https://license.example.workers.dev/telegram/super-secret-path', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: { chat: { id: '123456789' }, from: { id: '123456789' }, text },
+        }),
+      });
+
+    const lic30 = (await (
+      await handleRequest(makeTgReq('/issue "Soon30 School" school 1 2027-01-10'), env, NOW)
+    ).json()) as { token: string; id: string };
+    await handleRequest(makeTgReq('/issue "Urgent7 Network" network 100 2026-12-27'), env, NOW);
+
+    // Activate 2 boards on 1-board school license -> over_limit
+    for (const hash of ['a'.repeat(64), 'b'.repeat(64)]) {
+      await handleRequest(
+        new Request('https://license.example.workers.dev/api/heartbeat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: lic30.token, boardHash: hash, appVersion: '1.2.0' }),
+        }),
+        env,
+        NOW,
+      );
+    }
+
+    // 3. Test /metrics command
+    sentMessages.length = 0;
+    const metricsRes = await handleRequest(makeTgReq('/metrics'), env, NOW);
+    expect(metricsRes.status).toBe(200);
+    expect(sentMessages[0]).toContain('375 total (v1.2.0: 175)');
+    expect(sentMessages[0]).toContain('2 views | 1 EXE + 0 MSI (50.0%) | 1 pricing clicks');
+    expect(sentMessages[0]).toContain('alternativeto.net(1)');
+    expect(sentMessages[0]).toContain('Est. ARR: $1098/yr');
+    expect(sentMessages[0]).toContain('Active Boards (45d): 2');
+
+    // 4. Test daily Cron alerts & deduplication
+    sentMessages.length = 0;
+    const firstRun = await runDailyAlerts(env, NOW);
+    expect(firstRun.alertsSent).toBe(3); // 30d + 7d + over_limit
+    expect(sentMessages.some((m) => m.includes('30 күн қалды'))).toBe(true);
+    expect(sentMessages.some((m) => m.includes('7 күн қалды'))).toBe(true);
+    expect(sentMessages.some((m) => m.includes('Over-limit Upsell'))).toBe(true);
+
+    // Repeat run on the same day -> 0 duplicate alerts!
+    sentMessages.length = 0;
+    const secondRun = await runDailyAlerts(env, NOW);
+    expect(secondRun.alertsSent).toBe(0);
+    expect(sentMessages.length).toBe(0);
   });
 });
