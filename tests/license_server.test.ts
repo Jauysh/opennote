@@ -947,5 +947,34 @@ describe('Cloudflare Worker License Server (Heartbeat, Telegram Bot & Payment We
       duplicate: true,
       licenseId: okBody.licenseId,
     });
+
+    // 5. Unrelated product in a shared Polar org -> safely ignored without issuing OpenNote license
+    const callsBefore = calls.length;
+    const otherPayload = JSON.stringify({
+      type: 'order.paid',
+      data: {
+        id: 'ord_other_555',
+        amount: 1900,
+        customer: { email: 'other@company.example', name: 'Other SaaS Client' },
+        product: { name: 'Other SaaS Product PRO Monthly', description: 'Unrelated SaaS product' },
+      },
+    });
+    const otherSig = await signPolar('polar_whs_test_secret_789', 'msg_other_001', whTs, otherPayload);
+    const otherRes = await handleRequest(
+      new Request('https://license.example.workers.dev/webhook/polar', {
+        method: 'POST',
+        headers: {
+          'webhook-id': 'msg_other_001',
+          'webhook-timestamp': whTs,
+          'webhook-signature': otherSig,
+        },
+        body: otherPayload,
+      }),
+      env,
+      NOW,
+    );
+    expect(otherRes.status).toBe(200);
+    expect(await otherRes.json()).toEqual({ ok: true, ignored: 'non_opennote_product' });
+    expect(calls.length).toBe(callsBefore);
   });
 });

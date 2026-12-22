@@ -1131,6 +1131,7 @@ async function handlePolarWebhook(
       custom_field_data?: Record<string, unknown>;
       product?: { name?: string; description?: string };
       products?: Array<{ name?: string; description?: string }>;
+      items?: Array<{ label?: string; product_id?: string }>;
     };
   };
 
@@ -1166,7 +1167,11 @@ async function handlePolarWebhook(
     data.product?.name || '',
     data.products?.[0]?.name || '',
     data.product?.description || '',
+    data.items?.[0]?.label || '',
   ].join(' ');
+  if (label.trim() && !label.toLowerCase().includes('opennote')) {
+    return jsonResponse({ ok: true, ignored: 'non_opennote_product' });
+  }
   let { tier, maxBoards } = inferTierFromLabel(label);
   if (tier === 'school' && Number(data.amount || 0) >= 80000) {
     tier = 'network';
