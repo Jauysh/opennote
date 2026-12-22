@@ -6,7 +6,7 @@ Zero-cost (`$0/month` on Cloudflare Free Tier) licensing backend for **OpenNote*
 - **Direct Landing Lead Intake (`POST /api/lead`)** with honeypot spam guard storing school/OEM inquiries in D1 and sending instant Telegram notifications with a ready-to-copy `/issue` command.
 - **Daily Renewal & Upsell Cron (`0 7 * * *`)** alerting Telegram 30 days & 7 days before license expiry and whenever a school exceeds its board limit (deduplicated via `alert_log`).
 - **Zero-Cookie Landing Analytics (`POST /api/event`)** storing daily aggregated `pageview`, `download_exe`, `download_msi`, and `pricing_click` counts in D1 (no cookies, no IP storage).
-- **24/7 Automated Payment Webhooks** for **LemonSqueezy** (`POST /webhook/lemonsqueezy`) and **Paddle** (`POST /webhook/paddle`) with automatic email delivery via **Resend**.
+- **24/7 Automated Payment Webhooks** for **Polar.sh** (`POST /webhook/polar`, recommended MoR), **Paddle** (`POST /webhook/paddle`), and **LemonSqueezy** (`POST /webhook/lemonsqueezy`) with automatic email delivery via **Resend** and instant Telegram key backup.
 
 ---
 
@@ -37,9 +37,10 @@ npx wrangler secret put TELEGRAM_WEBHOOK_SECRET   # any random 32-char secret st
 npx wrangler secret put RESEND_API_KEY
 npx wrangler secret put RESEND_FROM_EMAIL         # e.g. OpenNote <licensing@yourdomain.com>
 
-# 4. Optional: Automated Payment Webhooks
-npx wrangler secret put LEMONSQUEEZY_WEBHOOK_SECRET
-npx wrangler secret put PADDLE_WEBHOOK_SECRET
+# 4. Optional: Automated Payment Webhooks (Polar.sh recommended)
+npx wrangler secret put POLAR_WEBHOOK_SECRET -c wrangler.local.toml
+npx wrangler secret put PADDLE_WEBHOOK_SECRET -c wrangler.local.toml
+npx wrangler secret put LEMONSQUEEZY_WEBHOOK_SECRET -c wrangler.local.toml
 ```
 
 ### 3. Deploy Worker

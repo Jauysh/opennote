@@ -306,6 +306,7 @@ async function createTestWorkerEnv(): Promise<{
       TELEGRAM_WEBHOOK_SECRET: 'super-secret-path',
       LEMONSQUEEZY_WEBHOOK_SECRET: 'ls-secret-123',
       PADDLE_WEBHOOK_SECRET: 'paddle-secret-456',
+      POLAR_WEBHOOK_SECRET: 'polar_whs_test_secret_789',
       RESEND_API_KEY: 're_test_key',
       RESEND_FROM_EMAIL: 'licensing@example.org',
     },
@@ -820,5 +821,131 @@ describe('Cloudflare Worker License Server (Heartbeat, Telegram Bot & Payment We
     expect(sentMessages[0]).toContain(okBody.id);
     expect(sentMessages[0]).toContain('kaspi');
     expect(sentMessages[0]).toContain('+7 701 555 1234');
+  });
+
+  it('verifies Polar.sh Standard Webhooks (order.paid), issues ON1 key, and deduplicates retries', async () => {
+    const { env, publicJwk } = await createTestWorkerEnv();
+    const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({
+          url: String(input),
+          body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {},
+        });
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }),
+    );
+
+    const signPolar = async (secret: string, id: string, ts: string, body: string) => {
+      const key = await globalThis.crypto.subtle.importKey(
+        'raw',
+        new TextEncoder().encode(secret),
+        { name: 'HMAC', hash: 'SHA-256' },
+        false,
+        ['sign'],
+      );
+      const buf = await globalThis.crypto.subtle.sign(
+        'HMAC',
+        key,
+        new TextEncoder().encode(`${id}.${ts}.${body}`),
+      );
+      return `v1,${bytesToBase64(new Uint8Array(buf))}`;
+    };
+
+    const polarPayload = JSON.stringify({
+      type: 'order.paid',
+      data: {
+        id: 'ord_polar_999',
+        amount: 89900,
+        billing_name: 'Nordic Schools Group',
+        customer: { email: 'it@nordic.edu', name: 'Erik Lind' },
+        product: { name: 'OpenNote Network / Enterprise' },
+      },
+    });
+    const whId = 'msg_polar_001';
+    const whTs = String(Math.floor(NOW / 1000));
+
+    // 1. Bad signature -> 401
+    const badSig = await handleRequest(
+      new Request('https://license.example.workers.dev/webhook/polar', {
+        method: 'POST',
+        headers: {
+          'webhook-id': whId,
+          'webhook-timestamp': whTs,
+          'webhook-signature': 'v1,invalid==',
+        },
+        body: polarPayload,
+      }),
+      env,
+      NOW,
+    );
+    expect(badSig.status).toBe(401);
+
+    // 2. Stale timestamp (> 5 min old) -> 401
+    const staleTs = String(Math.floor(NOW / 1000) - 600);
+    const staleSig = await signPolar('polar_whs_test_secret_789', whId, staleTs, polarPayload);
+    const staleRes = await handleRequest(
+      new Request('https://license.example.workers.dev/webhook/polar', {
+        method: 'POST',
+        headers: {
+          'webhook-id': whId,
+          'webhook-timestamp': staleTs,
+          'webhook-signature': staleSig,
+        },
+        body: polarPayload,
+      }),
+      env,
+      NOW,
+    );
+    expect(staleRes.status).toBe(401);
+
+    // 3. Valid Polar signature -> issues verifiable ON1 key + email + Telegram alert
+    const validSig = await signPolar('polar_whs_test_secret_789', whId, whTs, polarPayload);
+    const okRes = await handleRequest(
+      new Request('https://license.example.workers.dev/webhook/polar', {
+        method: 'POST',
+        headers: {
+          'webhook-id': whId,
+          'webhook-timestamp': whTs,
+          'webhook-signature': validSig,
+        },
+        body: polarPayload,
+      }),
+      env,
+      NOW,
+    );
+    expect(okRes.status).toBe(200);
+    const okBody = (await okRes.json()) as { ok: boolean; licenseId: string };
+    expect(okBody.ok).toBe(true);
+    expect(calls.some((c) => c.url.includes('api.resend.com/emails'))).toBe(true);
+    const tgCall = calls.find((c) => c.url.includes('api.telegram.org'));
+    expect(String(tgCall?.body.text)).toContain('Polar Sale: Nordic Schools Group (network, 250 boards)');
+    const tokenMatch = String(tgCall?.body.text).match(/ON1\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+/);
+    expect(tokenMatch).not.toBeNull();
+    const verified = await verifyLicenseKey(tokenMatch![0], publicJwk);
+    expect(verified?.org).toBe('Nordic Schools Group');
+    expect(verified?.tier).toBe('network');
+    expect(verified?.maxBoards).toBe(250);
+
+    // 4. Duplicate retry -> idempotent
+    const dupRes = await handleRequest(
+      new Request('https://license.example.workers.dev/webhook/polar', {
+        method: 'POST',
+        headers: {
+          'webhook-id': whId,
+          'webhook-timestamp': whTs,
+          'webhook-signature': validSig,
+        },
+        body: polarPayload,
+      }),
+      env,
+      NOW,
+    );
+    expect(await dupRes.json()).toEqual({
+      ok: true,
+      duplicate: true,
+      licenseId: okBody.licenseId,
+    });
   });
 });

@@ -14,12 +14,29 @@ export interface LicensePayload {
 const VALID_TIERS = new Set<string>(['school', 'network', 'oem']);
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export function bytesToBase64Url(bytes: Uint8Array): string {
+export function bytesToBase64(bytes: Uint8Array): string {
   let bin = '';
   for (let i = 0; i < bytes.length; i++) {
     bin += String.fromCharCode(bytes[i]);
   }
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(bin);
+}
+
+export function base64ToBytes(input: string): Uint8Array | null {
+  try {
+    const bin = atob(input.trim());
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      out[i] = bin.charCodeAt(i);
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+export function bytesToBase64Url(bytes: Uint8Array): string {
+  return bytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 export function base64UrlToBytes(input: string): Uint8Array | null {
@@ -205,4 +222,68 @@ export async function verifyPaddleSignature(
   }
   if (!ts || !h1) return false;
   return verifyHmacSha256Hex(secret, `${ts}:${rawBody}`, h1);
+}
+
+async function hmacSha256Base64(keyBytes: Uint8Array, message: string): Promise<string> {
+  const key = await globalThis.crypto.subtle.importKey(
+    'raw',
+    keyBytes as BufferSource,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const sigBuf = await globalThis.crypto.subtle.sign(
+    'HMAC',
+    key,
+    new TextEncoder().encode(message),
+  );
+  return bytesToBase64(new Uint8Array(sigBuf));
+}
+
+export async function verifyPolarSignature(
+  secret: string,
+  webhookId: string,
+  webhookTimestamp: string,
+  signatureHeader: string,
+  rawBody: string,
+  nowMs?: number,
+): Promise<boolean> {
+  const cleanSecret = secret.trim();
+  const id = webhookId.trim();
+  const ts = webhookTimestamp.trim();
+  if (!cleanSecret || !id || !ts || !signatureHeader.trim()) return false;
+
+  if (nowMs !== undefined) {
+    const tsSec = Number(ts);
+    if (!Number.isFinite(tsSec) || Math.abs(Math.floor(nowMs / 1000) - tsSec) > 300) {
+      return false;
+    }
+  }
+
+  const expectedSigs: string[] = [];
+  for (const part of signatureHeader.trim().split(/\s+/)) {
+    if (part.startsWith('v1,')) {
+      const sig = part.slice(3).trim();
+      if (sig) expectedSigs.push(sig);
+    }
+  }
+  if (expectedSigs.length === 0) return false;
+
+  const signedContent = `${id}.${ts}.${rawBody}`;
+  const rawKeySig = await hmacSha256Base64(new TextEncoder().encode(cleanSecret), signedContent);
+  if (expectedSigs.some((s) => constantTimeEqualStrings(s, rawKeySig))) {
+    return true;
+  }
+
+  if (cleanSecret.startsWith('whsec_')) {
+    const decoded = base64ToBytes(cleanSecret.slice(6));
+    if (decoded && decoded.length > 0) {
+      const stdSig = await hmacSha256Base64(decoded, signedContent);
+      if (expectedSigs.some((s) => constantTimeEqualStrings(s, stdSig))) {
+        return true;
+      }
+    }
+  }
+
+  return false;
 }

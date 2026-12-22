@@ -391,6 +391,20 @@
         background: var(--emerald);
         color: #fff;
       }
+      .price-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .price-cta.secondary {
+        background: #f1f5f9;
+        color: var(--navy);
+        border: 1.5px solid #cbd5e1;
+      }
+      .price-card.featured .price-cta.secondary {
+        background: #f1f5f9;
+        color: var(--navy);
+      }
       footer {
         background: var(--navy-deep);
         color: #94a3b8;
@@ -721,7 +735,10 @@
                 <li>✓ Official invoice &amp; priority support</li>
               </ul>
             </div>
-            <a class="price-cta" href="#request-license" data-lead-tier="school" data-lead-boards="50">Request School License</a>
+            <div class="price-actions">
+              <a class="price-cta" href="https://buy.polar.sh/polar_cl_7DVJfKOCIY4zdzjXYlSwSAv3DgTtVF4BNDETS0atuP4" target="_blank" rel="noopener">Pay by Card / Apple Pay</a>
+              <a class="price-cta secondary" href="#request-license" data-lead-tier="school" data-lead-boards="50">Request Invoice / Kaspi Pay</a>
+            </div>
           </div>
 
           <div class="price-card">
@@ -736,7 +753,10 @@
                 <li>✓ Offline LAN update package &amp; SLA</li>
               </ul>
             </div>
-            <a class="price-cta" href="#request-license" data-lead-tier="network" data-lead-boards="250">Contact for Network</a>
+            <div class="price-actions">
+              <a class="price-cta" href="https://buy.polar.sh/polar_cl_PTSzAEYABYe0bAKrZS8A0S3TSeIsemSxOSXKP0Rjgwy" target="_blank" rel="noopener">Pay by Card / Apple Pay</a>
+              <a class="price-cta secondary" href="#request-license" data-lead-tier="network" data-lead-boards="250">Request Invoice / Kaspi Pay</a>
+            </div>
           </div>
 
           <div class="price-card">

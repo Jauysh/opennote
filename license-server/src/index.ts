@@ -4,6 +4,7 @@ import {
   verifyHmacSha256Hex,
   verifyLicenseToken,
   verifyPaddleSignature,
+  verifyPolarSignature,
   type LicensePayload,
   type LicenseTier,
 } from './crypto';
@@ -37,6 +38,7 @@ export interface WorkerEnv {
   TELEGRAM_WEBHOOK_SECRET?: string;
   LEMONSQUEEZY_WEBHOOK_SECRET?: string;
   PADDLE_WEBHOOK_SECRET?: string;
+  POLAR_WEBHOOK_SECRET?: string;
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;
 }
@@ -1093,6 +1095,108 @@ async function handlePaddleWebhook(
   return jsonResponse({ ok: true, licenseId: payload.id });
 }
 
+async function handlePolarWebhook(
+  request: Request,
+  env: WorkerEnv,
+  nowMs: number,
+): Promise<Response> {
+  if (!env.POLAR_WEBHOOK_SECRET) {
+    return jsonResponse({ error: 'Polar webhook not configured' }, 503);
+  }
+  const rawBody = await request.text();
+  const webhookId = request.headers.get('webhook-id') || '';
+  const webhookTimestamp = request.headers.get('webhook-timestamp') || '';
+  const webhookSignature = request.headers.get('webhook-signature') || '';
+
+  const valid = await verifyPolarSignature(
+    env.POLAR_WEBHOOK_SECRET,
+    webhookId,
+    webhookTimestamp,
+    webhookSignature,
+    rawBody,
+    nowMs,
+  );
+  if (!valid) {
+    return jsonResponse({ error: 'Invalid Polar signature' }, 401);
+  }
+
+  const event = JSON.parse(rawBody) as {
+    type?: string;
+    data?: {
+      id?: string;
+      amount?: number;
+      billing_name?: string | null;
+      customer?: { email?: string; name?: string | null };
+      user?: { email?: string; name?: string | null };
+      custom_field_data?: Record<string, unknown>;
+      product?: { name?: string; description?: string };
+      products?: Array<{ name?: string; description?: string }>;
+    };
+  };
+
+  if (event.type !== 'order.paid') {
+    return jsonResponse({ ok: true, ignored: event.type || 'unknown' });
+  }
+
+  const orderId = String(event.data?.id || webhookId || '').trim();
+  const orderRef = `polar:${orderId}`;
+  const existing = await env.DB.prepare('SELECT id, token FROM licenses WHERE order_ref = ?')
+    .bind(orderRef)
+    .first<{ id: string; token: string }>();
+  if (existing) {
+    return jsonResponse({ ok: true, duplicate: true, licenseId: existing.id });
+  }
+
+  const data = event.data || {};
+  const buyerEmail = data.customer?.email || data.user?.email || '';
+  const customOrg =
+    typeof data.custom_field_data?.organization === 'string'
+      ? data.custom_field_data.organization
+      : typeof data.custom_field_data?.org === 'string'
+        ? data.custom_field_data.org
+        : '';
+  const org =
+    customOrg.trim() ||
+    String(data.billing_name || '').trim() ||
+    String(data.customer?.name || '').trim() ||
+    buyerEmail.split('@')[0] ||
+    'Licensed Organization';
+
+  const label = [
+    data.product?.name || '',
+    data.products?.[0]?.name || '',
+    data.product?.description || '',
+  ].join(' ');
+  let { tier, maxBoards } = inferTierFromLabel(label);
+  if (tier === 'school' && Number(data.amount || 0) >= 80000) {
+    tier = 'network';
+    maxBoards = 250;
+  }
+  const expiresAt = addOneYearIso(nowMs);
+
+  const { payload, token } = await issueAndStoreLicense(
+    env,
+    { org, tier, maxBoards, expiresAt, buyerEmail, orderRef },
+    nowMs,
+  );
+
+  await sendLicenseEmail(env, buyerEmail, payload, token);
+  if (env.TELEGRAM_ADMIN_CHAT_ID) {
+    await sendTelegramMessage(
+      env,
+      env.TELEGRAM_ADMIN_CHAT_ID,
+      [
+        `💰 Polar Sale: ${payload.org} (${payload.tier}, ${payload.maxBoards} boards)`,
+        `ID: ${payload.id}`,
+        `Email: ${buyerEmail || 'n/a'}`,
+        `Key:\n${token}`,
+      ].join('\n'),
+    );
+  }
+
+  return jsonResponse({ ok: true, licenseId: payload.id });
+}
+
 export async function handleRequest(
   request: Request,
   env: WorkerEnv,
@@ -1136,6 +1240,10 @@ export async function handleRequest(
 
   if (request.method === 'POST' && path === '/webhook/paddle') {
     return handlePaddleWebhook(request, env, nowMs);
+  }
+
+  if (request.method === 'POST' && path === '/webhook/polar') {
+    return handlePolarWebhook(request, env, nowMs);
   }
 
   return jsonResponse({ error: 'Not Found' }, 404);
