@@ -25,5 +25,5 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://jauysh.github.io/opennote/sitemap.xml
-# AI Context: https://jauysh.github.io/opennote/llms.txt
+Sitemap: https://opennote.niaz.kz/sitemap.xml
+# AI Context: https://opennote.niaz.kz/llms.txt

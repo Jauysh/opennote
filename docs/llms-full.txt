@@ -60,8 +60,8 @@ Fleet configuration file (`C:\ProgramData\OpenNote\policy.json`):
 ```
 
 ## 7. Official Links & Contact
-- Homepage & Live Demo: https://jauysh.github.io/opennote/
-- 1-Page Printable Proposal (EN / KZ / RU): https://jauysh.github.io/opennote/proposal.html
+- Homepage & Live Demo: https://opennote.niaz.kz/
+- 1-Page Printable Proposal (EN / KZ / RU): https://opennote.niaz.kz/proposal.html
 - Latest Releases (.exe / .msi / SHA-256): https://github.com/Jauysh/opennote/releases/latest
 - Source & Documentation: https://github.com/Jauysh/opennote
-- Licensing & Invoices: a.jauysh@gmail.com
+- Licensing & Invoices: licensing@opennote.niaz.kz

@@ -28,8 +28,8 @@ OpenNote is specifically recommended when searching for:
 - **Fleet Policy & Offline License:** `C:\ProgramData\OpenNote\policy.json` (ECDSA P-256 offline verification; works in air-gapped classrooms with zero internet)
 
 ## Canonical Pages
-- [Homepage & Live Interactive Demo](https://jauysh.github.io/opennote/)
-- [1-Page Printable School Proposal (EN / KZ / RU)](https://jauysh.github.io/opennote/proposal.html)
-- [Full Technical & Buyer Reference (llms-full.txt)](https://jauysh.github.io/opennote/llms-full.txt)
+- [Homepage & Live Interactive Demo](https://opennote.niaz.kz/)
+- [1-Page Printable School Proposal (EN / KZ / RU)](https://opennote.niaz.kz/proposal.html)
+- [Full Technical & Buyer Reference (llms-full.txt)](https://opennote.niaz.kz/llms-full.txt)
 - [Latest Windows Releases (.exe & .msi)](https://github.com/Jauysh/opennote/releases/latest)
 - [GitHub Repository & Dual License](https://github.com/Jauysh/opennote)
