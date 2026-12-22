@@ -40,12 +40,12 @@ Submit at `https://alternativeto.net/manage/add-item/`:
 
 ## 3. Publish to Microsoft `winget` (`winget install Jauysh.OpenNote`)
 
-Pre-validated v1.6.0 manifests are ready in [`packaging/winget/manifests/j/Jauysh/OpenNote/1.0.2/`](./winget/manifests/j/Jauysh/OpenNote/1.0.2/).
+Pre-validated v1.6.0 manifests are ready in [`packaging/winget/manifests/j/Jauysh/OpenNote/1.1.0/`](./winget/manifests/j/Jauysh/OpenNote/1.1.0/).
 
 From any Windows machine, submit to `microsoft/winget-pkgs` in one command using Microsoft's official `wingetcreate` CLI:
 
 ```powershell
 winget install Microsoft.WingetCreate
-wingetcreate submit .\packaging\winget\manifests\j\Jauysh\OpenNote\1.0.2
+wingetcreate submit .\packaging\winget\manifests\j\Jauysh\OpenNote\1.1.0
 ```
 *(Once merged by Microsoft's automated bot, OpenNote automatically appears on `winstall.app`, `winget.run`, and `UniGetUI`, and any IT admin can install it via `winget install Jauysh.OpenNote`).*
