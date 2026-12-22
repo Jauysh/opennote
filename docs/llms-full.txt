@@ -1,0 +1,67 @@
+# OpenNote — Full Technical & Buyer Reference (llms-full.txt)
+
+## 1. Executive Summary
+OpenNote is a zero-bloat classroom interactive whiteboard, primary school notebook, and live desktop/PDF annotation application for Windows smartboards (Windows 10, Windows 11, and Windows 10 IoT Enterprise LTSC x64). Built with **Tauri v2 (Rust)** and native **HTML5 2D Canvas**, the complete Windows NSIS installer is **2.37 MB** and leaves **0 MB RAM** after closing.
+
+It solves the #1 pain point in K–12 schools and universities worldwide: heavy 350–900 MB OEM smartboard suites (EasiNote 5 / Note 5, Bytello Note, SMART Notebook, ActivInspire, myViewBoard) lagging or freezing on 4 GB RAM OPS computers attached to 4K (3840×2160) infrared interactive flat panels.
+
+## 2. Architecture & Performance Benchmarks
+- **4-Stage DirectInk + Wet/Dry Ink Engine:**
+  - Dedicated `desynchronized` wet canvas layer for zero-latency active strokes (`pointerrawupdate` + Chromium `navigator.ink` Delegated Ink Trail).
+  - Automatic 4K physical backing-store cap (`MAX_PHYSICAL_CANVAS_WIDTH = 2160`) preserving razor-sharp rendering on Intel UHD 620 / 4 GB RAM OPS panels at 60 FPS.
+  - O(1) incremental dry-board stamping, offscreen ruling cache, frustum culling, and binary asset store (`assets/*.bin` + `blob:` URLs) keeping lesson autosave files ~10 KB.
+- **Zero-Shift Desktop Annotation Glass:**
+  - Dual-window Win32 architecture: pinned full-monitor `main` canvas (`0px` cursor-to-ink lock) + always-on-top `dock` toolbar (`WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`, excluded from screenshots via `WDA_EXCLUDEFROMCAPTURE`).
+  - Annotate directly over Chrome, Edge, Adobe Acrobat PDF, or PowerPoint, tap **📸 +Page** to capture slides, and export a clean multi-page vector PDF in one click.
+- **High-DPI & Keyboardless Ready:**
+  - Fits cleanly inside `1280×720` logical CSS viewports (4K at 300% DPI or 150% DPI) with zero clipping and zero `window.prompt()` dialogs.
+
+## 3. Classroom Feature Set
+- **Natural Touch & Erasers:** Infrared palm/fist erase (auto-detected by touch contact area), analytic partial vector stroke eraser (cuts individual segments without deleting entire equations), and shape-snap recognizer.
+- **Primary School Notebooks (10 Rulings + 7 Locked Templates):**
+  - 65° slanted 1st-grade cursive (`Caiet Tip I`), dense 60° slanted handwriting grid, double-line writing, large 80px 1st-grade math squares, standard math grid, 5-line musical staves, and locked worksheet templates (clock, number house, coordinate axes).
+- **Classroom Tools:** 2–3 student split-board zones, magnetic ruler/protractor/compass geometry tools, lazy-loaded `pdfjs-dist` textbook importer with touch page-range picker, and 45-minute RAM-guarded Google Classroom export (ephemeral OAuth session for shared boards).
+
+## 4. Comparison Table
+| Capability | OpenNote (Rust) | EasiNote 5 / Note 5 | SMART Notebook | OpenBoard | Epic Pen |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Installer Size | **2.37 MB** | 350–900 MB | 600 MB+ | ~120 MB | ~60 MB |
+| RAM After Closing | **0 MB** | 150–400 MB | 200–500 MB | 0 MB | 40–100 MB |
+| 4K on 4 GB RAM OPS | **60 FPS DirectInk** | Heavy lag / freezes | Requires 8 GB+ | Moderate lag | Overlay only |
+| Primary 65°/60° Notebooks | **Built-in (10 rulings)** | Limited | Paid add-on | Basic grid | None |
+| Live PDF Overlay + Multi-Page PDF Export | **1-tap 📸 +Page → PDF** | Heavy / slow | Complex | Manual | No PDF export |
+| Silent AD GPO / MSI Rollout | **Native `.msi` & `/S`** | Intrusive | Complex | Manual | Paid |
+| Privacy & Offline Mode | **100% Offline, 0 PII** | Cloud accounts | Cloud / per-seat | Offline | Online activation |
+
+## 5. Licensing & Pricing
+OpenNote uses a transparent **Dual License (WinRAR Model)**:
+- **Personal (Individual Teachers, Tutors, Students):** **$0 / forever** on personal devices (WORKGROUP). Full functionality, zero nags, zero watermarks.
+- **School Site License:** **$199 / year** per campus (up to 50 smartboards ≈ **$4/board/year**). Includes 1 cryptographically signed offline `ON1.` license key (ECDSA P-256) deployed via `C:\ProgramData\OpenNote\policy.json`, MSI/GPO/MeshCentral support, and official invoices.
+- **Network / Enterprise License:** **$899 / year** (up to 250 smartboards across multiple campuses/offices), central IT policy & update control, offline LAN update packages, and priority SLA.
+- **Hardware OEM / Panel Distributors:** **$3–$8 / panel** volume pre-installation on interactive flat panels and OPS modules.
+- **40-Day Free Organization Evaluation:** Active Directory domain-joined and fleet-deployed boards receive a full 40-day uninterrupted evaluation before requiring a commercial license.
+
+## 6. Silent IT Deployment (Active Directory GPO / MeshCentral / PowerShell)
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$exe = "$env:TEMP\OpenNote-x64-setup.exe"
+Invoke-WebRequest -Uri "https://github.com/Jauysh/opennote/releases/latest/download/OpenNote-x64-setup.exe" -OutFile $exe -UseBasicParsing
+Start-Process -FilePath $exe -ArgumentList "/S" -Wait
+Remove-Item $exe -Force -ErrorAction SilentlyContinue
+```
+Fleet configuration file (`C:\ProgramData\OpenNote\policy.json`):
+```json
+{
+  "licenseKey": "ON1.<signed-payload>.<signature>",
+  "defaultLang": "en",
+  "defaultTheme": "chalk-green",
+  "disableAutoUpdate": false
+}
+```
+
+## 7. Official Links & Contact
+- Homepage & Live Demo: https://jauysh.github.io/opennote/
+- 1-Page Printable Proposal (EN / KZ / RU): https://jauysh.github.io/opennote/proposal.html
+- Latest Releases (.exe / .msi / SHA-256): https://github.com/Jauysh/opennote/releases/latest
+- Source & Documentation: https://github.com/Jauysh/opennote
+- Licensing & Invoices: a.jauysh@gmail.com
