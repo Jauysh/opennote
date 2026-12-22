@@ -1,6 +1,6 @@
 [package]
 name = "opennote"
-version = "1.2.0"
+version = "1.2.1"
 description = "OpenNote — Ultra-lightweight Interactive Smartboard Suite"
 authors = ["Jauysh <https://github.com/Jauysh>"]
 license-file = "../LICENSE.md"
