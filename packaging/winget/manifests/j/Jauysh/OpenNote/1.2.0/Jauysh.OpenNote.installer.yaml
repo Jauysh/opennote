@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
 
 PackageIdentifier: Jauysh.OpenNote
-PackageVersion: 1.1.0
+PackageVersion: 1.2.0
 Platform:
   - Windows.Desktop
 MinimumOSVersion: 10.0.17763.0
@@ -17,7 +17,7 @@ FileExtensions:
 ReleaseDate: 2026-12-22
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/Jauysh/opennote/releases/download/v1.1.0/OpenNote_1.1.0_x64-setup.exe
-    InstallerSha256: FE39F660C0F7807B64B280DEDCDE1B9E21C5E3E3FFAF980E98C927555CF47DA1
+    InstallerUrl: https://github.com/Jauysh/opennote/releases/download/v1.2.0/OpenNote_1.2.0_x64-setup.exe
+    InstallerSha256: B0A3CDA5223B33F79EA50FED10378156EB1B7155320FB3622E6025075F3C6A99
 ManifestType: installer
 ManifestVersion: 1.6.0
